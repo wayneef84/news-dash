@@ -24,6 +24,7 @@
     <button data-view="latest">Latest</button>
     <button data-view="charts">Charts</button>
   </nav>
+  <div id="prog" hidden><div class="track"><i id="progfill"></i></div><span id="progtxt" class="muted"></span></div>
   <div id="filters"></div>
 </header>
 <main id="main" aria-live="polite"><p class="muted pad">Loading&hellip;</p></main>
@@ -35,6 +36,8 @@
     <input id="keybox" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste key here">
     <div class="two"><button id="keysave">Save</button><button id="keyclear">Remove</button></div>
     <a class="btn" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Get a free Gemini key (Google)</a>
+    <div id="prefs"></div>
+    <a class="btn" href="https://github.com/wayneef84/news-dash/edit/main/feeds.json" target="_blank" rel="noopener noreferrer">Add or change feeds (feeds.json)</a>
     <button id="closeset" class="close">Close</button>
   </div>
 </div>

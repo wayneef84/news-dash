@@ -5,6 +5,24 @@
   var LCOL = { left: 'var(--left)', center: 'var(--center)', right: 'var(--right)' };
   var $ = function (id) { return document.getElementById(id); };
   var S = { view: 'stories', lean: null, topic: null, doc: null, hist: { days: {} } };
+  var P = { hidden: {}, hours: 72, snippets: true, size: 'm', theme: 'auto' };
+  try { var saved = JSON.parse(localStorage.getItem('nd_prefs') || '{}'); for (var pk in saved) if (pk in P) P[pk] = saved[pk]; } catch (e) {}
+  function savePrefs() { store('nd_prefs', JSON.stringify(P)); }
+  function applyPrefs() {
+    var r = document.documentElement;
+    r.style.fontSize = { s: '14px', m: '16px', l: '19px' }[P.size] || '16px';
+    if (P.theme === 'auto') r.removeAttribute('data-theme'); else r.setAttribute('data-theme', P.theme);
+  }
+  function base() {
+    var cut = Date.now() - P.hours * 3600000;
+    return S.doc.items.filter(function (i) { return !P.hidden[i.source] && Date.parse(i.published) >= cut; });
+  }
+  function snip(t) {
+    t = String(t || '');
+    if (t.length < 270 || /[.!?"\u201d')\]\u2026]$/.test(t)) return t;
+    var cut = t.lastIndexOf(' ');
+    return (cut > 150 ? t.slice(0, cut) : t).replace(/[\s,;:\-\u2013\u2014]+$/, '') + '\u2026';
+  }
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function ago(iso) {
@@ -55,12 +73,22 @@
   }
   function slug(s) { return typeof s === 'string' ? (s.toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || null) : null; }
   var tagging = false;
+  function progress(done, total) {
+    var p = $('prog');
+    if (!total) { p.hidden = true; return; }
+    p.hidden = false;
+    $('progfill').style.width = Math.round(done / total * 100) + '%';
+    $('progtxt').textContent = 'AI tagging ' + done + ' / ' + total;
+  }
+  function untagged() { return base().filter(function (i) { return !i.tagged; }); }
   function tagLocally(pass) {
     var key = store('nd_key');
     if (!key || tagging || !S.doc) return;
-    var todo = S.doc.items.filter(function (i) { return !i.tagged; }).slice(0, 100);
-    if (!todo.length) { S.status = ''; header(); return; }
-    tagging = true; S.status = 'AI tagging ' + todo.length + '\u2026'; header();
+    var todo = untagged().slice(0, 100);
+    if (!todo.length) { progress(0, 0); return; }
+    if (pass === 0 || !S.tagTotal) S.tagTotal = untagged().length;
+    tagging = true; S.status = ''; header();
+    progress(Math.max(0, S.tagTotal - untagged().length), S.tagTotal);
     var known = [], seen = {};
     S.doc.items.forEach(function (i) { if (i.story && !seen[i.story]) { seen[i.story] = 1; known.push(i.story); } });
     var topics = S.doc.topics;
@@ -86,11 +114,14 @@
         t[item.id] = { topic: x.topic, sentiment: Math.max(-1, Math.min(1, Number(x.sentiment) || 0)), entities: Array.isArray(x.entities) ? x.entities.slice(0, 3).map(String) : [], story: slug(x.story) };
       });
       store('nd_tags', JSON.stringify(t));
-      applyLocalTags(); S.status = ''; header(); render();
+      applyLocalTags(); render();
       tagging = false;
-      if (pass < 2) setTimeout(function () { tagLocally(pass + 1); }, 4000);
+      var left = untagged().length;
+      progress(S.tagTotal - left, S.tagTotal);
+      if (left && pass < 8) setTimeout(function () { tagLocally(pass + 1); }, 3000);
+      else setTimeout(function () { progress(0, 0); }, 1500);
     }).catch(function (e) {
-      tagging = false; S.status = 'AI tagging failed: ' + e.message; header();
+      tagging = false; progress(0, 0); S.status = 'AI tagging failed: ' + e.message; header();
     });
   }
 
@@ -112,7 +143,7 @@
   }
 
   function filtered(ignoreLean) {
-    return S.doc.items.filter(function (i) {
+    return base().filter(function (i) {
       return (!S.topic || i.topic === S.topic) && (ignoreLean || !S.lean || i.lean === S.lean);
     });
   }
@@ -128,7 +159,7 @@
     }
     h += '<button data-topic="" class="' + (!S.topic ? 'on' : '') + '">All topics</button>';
     var counts = {};
-    S.doc.items.forEach(function (i) { counts[i.topic] = (counts[i.topic] || 0) + 1; });
+    base().forEach(function (i) { counts[i.topic] = (counts[i.topic] || 0) + 1; });
     S.doc.topics.filter(function (t) { return counts[t]; }).sort(function (a, b) { return counts[b] - counts[a]; }).forEach(function (t) {
       h += '<button data-topic="' + t + '" class="' + (S.topic === t ? 'on' : '') + '">' + t + ' ' + counts[t] + '</button>';
     });
@@ -175,7 +206,7 @@
       return '<div class="card"><div class="meta"><span class="dot ' + LCLS[i.lean] + '" style="width:10px;height:10px;border-radius:50%;display:inline-block"></span>' +
         '<span>' + esc((S.src[i.source] || {}).name || i.source) + '</span><span class="chip">' + esc(i.topic) + '</span><span>' + ago(i.published) + '</span></div>' +
         '<h2 style="margin-top:6px"><a style="color:inherit;text-decoration:none" href="' + esc(safeUrl(i.link)) + '" target="_blank" rel="noopener noreferrer">' + esc(i.title) + '</a></h2>' +
-        (i.snippet ? '<p class="snip">' + esc(i.snippet) + '</p>' : '') + '</div>';
+        (P.snippets && i.snippet ? '<p class="snip">' + esc(snip(i.snippet)) + '</p>' : '') + '</div>';
     }).join('');
   }
 
@@ -215,7 +246,7 @@
   }
   function chartTopics() {
     var by = {};
-    S.doc.items.forEach(function (i) { var o = by[i.topic] = by[i.topic] || { left: 0, center: 0, right: 0, n: 0 }; o[i.lean]++; o.n++; });
+    base().forEach(function (i) { var o = by[i.topic] = by[i.topic] || { left: 0, center: 0, right: 0, n: 0 }; o[i.lean]++; o.n++; });
     var rows = Object.keys(by).sort(function (a, b) { return by[b].n - by[a].n; });
     var W = 360, rh = 24, pl = 70, pr = 30, h = '';
     rows.forEach(function (t, n) {
@@ -234,7 +265,7 @@
   function chartTone() {
     if (!S.doc.model) return '<div class="chart"><h3>Tone by outlet</h3><p class="muted">Needs AI tagging. Tap the gear and paste a Gemini key.</p></div>';
     var agg = {};
-    S.doc.items.forEach(function (i) {
+    base().forEach(function (i) {
       if (!i.tagged || (S.topic && i.topic !== S.topic)) return;
       var o = agg[i.source] = agg[i.source] || { s: 0, n: 0 }; o.s += i.sentiment; o.n++;
     });
@@ -275,10 +306,34 @@
     if (t) { S.topic = t; S.view = 'stories'; render(); window.scrollTo(0, 0); }
   });
   $('reload').addEventListener('click', load);
+  function seg(key, opts) {
+    return '<div class="seg">' + opts.map(function (o) {
+      return '<button data-pref="' + key + '" data-val="' + o[0] + '" class="' + (String(P[key]) === String(o[0]) ? 'on' : '') + '">' + o[1] + '</button>';
+    }).join('') + '</div>';
+  }
+  function renderPrefs() {
+    var h = '<h3>Time range</h3>' + seg('hours', [[6, '6 hours'], [24, '24 hours'], [72, '3 days']]) +
+      '<h3>Text size</h3>' + seg('size', [['s', 'Small'], ['m', 'Medium'], ['l', 'Large']]) +
+      '<h3>Theme</h3>' + seg('theme', [['auto', 'Auto'], ['dark', 'Dark'], ['light', 'Light']]) +
+      '<label class="chk"><input type="checkbox" data-pref="snippets"' + (P.snippets ? ' checked' : '') + '> Show article summaries</label>' +
+      '<h3>Sources</h3>';
+    if (S.doc) {
+      var n = {}; S.doc.items.forEach(function (i) { n[i.source] = (n[i.source] || 0) + 1; });
+      ['left', 'center', 'right'].forEach(function (k) {
+        h += '<div class="grp"><span><span class="sw2" style="background:' + LCOL[k] + '"></span> ' + LEAN[k] + '</span><span>' +
+          '<button data-leanset="' + k + ':1">All</button><button data-leanset="' + k + ':0">None</button></span></div>';
+        S.doc.sources.filter(function (s) { return s.lean === k; }).forEach(function (s) {
+          h += '<label class="chk"><input type="checkbox" data-src="' + esc(s.id) + '"' + (P.hidden[s.id] ? '' : ' checked') + '> ' + esc(s.name) + ' <small>' + (n[s.id] || 0) + '</small></label>';
+        });
+      });
+    }
+    $('prefs').innerHTML = h;
+  }
   function openSettings() {
     var has = !!store('nd_key');
     $('aistatus').textContent = (has ? 'Key saved on this device. ' : 'No key yet. ') + (S.doc && S.doc.model ? 'AI tagging is on.' : 'AI tagging is off.');
     $('keybox').value = '';
+    renderPrefs();
     $('settings').hidden = false;
   }
   $('keysave').addEventListener('click', function () {
@@ -289,7 +344,25 @@
   });
   $('keyclear').addEventListener('click', function () {
     store('nd_key', null); store('nd_model', null); store('nd_tags', null);
-    S.status = ''; $('settings').hidden = true; load();
+    S.status = ''; progress(0, 0); $('settings').hidden = true; load();
+  });
+  $('prefs').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    if (b.hasAttribute('data-pref')) {
+      var k = b.getAttribute('data-pref'), v = b.getAttribute('data-val');
+      P[k] = k === 'hours' ? parseInt(v, 10) : v;
+      savePrefs(); applyPrefs(); renderPrefs(); render(); tagLocally(0);
+    } else if (b.hasAttribute('data-leanset')) {
+      var a = b.getAttribute('data-leanset').split(':');
+      S.doc.sources.forEach(function (s) { if (s.lean === a[0]) { if (a[1] === '1') delete P.hidden[s.id]; else P.hidden[s.id] = true; } });
+      savePrefs(); renderPrefs(); render(); tagLocally(0);
+    }
+  });
+  $('prefs').addEventListener('change', function (e) {
+    var t = e.target;
+    if (t.hasAttribute('data-pref')) P[t.getAttribute('data-pref')] = t.checked;
+    else if (t.hasAttribute('data-src')) { var id = t.getAttribute('data-src'); if (t.checked) delete P.hidden[id]; else P.hidden[id] = true; }
+    savePrefs(); render(); tagLocally(0);
   });
   $('gear').addEventListener('click', openSettings);
   $('closeset').addEventListener('click', function () { $('settings').hidden = true; });
@@ -308,6 +381,7 @@
   document.addEventListener('pointerdown', showTip);
 
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(function () {});
+  applyPrefs();
   load();
   setInterval(load, 10 * 60 * 1000);
 })();

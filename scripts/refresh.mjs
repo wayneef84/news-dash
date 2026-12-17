@@ -29,6 +29,11 @@ const clean = (s) => {
   s = s.replace(/&#(\d+);/g, (_, n) => String.fromCharCode(+n));
   return s.replace(/\s+/g, ' ').trim();
 };
+const trimWords = (t, n) => {
+  if (t.length <= n) return t;
+  const cut = t.lastIndexOf(' ', n);
+  return t.slice(0, cut > n * 0.6 ? cut : n).replace(/[\s,;:\-\u2013\u2014]+$/, '') + '\u2026';
+};
 const tag = (block, names) => {
   for (const n of names) {
     const m = block.match(new RegExp('<' + n + '(?:\\s[^>]*)?>([\\s\\S]*?)</' + n + '>', 'i'));
@@ -45,7 +50,7 @@ function parseFeed(xml) {
     return {
       title: clean(tag(b, ['title'])),
       link,
-      snippet: clean(tag(b, ['description', 'summary', 'content:encoded'])).slice(0, 280),
+      snippet: trimWords(clean(tag(b, ['description', 'summary', 'content:encoded'])), 300),
       published: isNaN(date) ? null : date.toISOString(),
     };
   }).filter((i) => i.title && /^https?:\/\//.test(i.link));
