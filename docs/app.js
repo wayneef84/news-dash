@@ -145,6 +145,109 @@
     });
   }
 
+  // ---------- daily briefing + follow-ups (Gemini, cached per day on this device) ----------
+  function dayStr(d) { d = d || new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function loadBriefs() {
+    var out = [], i, k;
+    for (i = 0; i < localStorage.length; i++) {
+      k = localStorage.key(i);
+      if (k && k.indexOf('nd_brief_') === 0) { try { out.push(JSON.parse(localStorage.getItem(k))); } catch (e) {} }
+    }
+    return out.filter(Boolean).sort(function (a, b) { return a.date < b.date ? 1 : -1; });
+  }
+  function indet(text) {
+    var p = $('prog'), tr = p.querySelector('.track');
+    p.hidden = !text; $('progtxt').textContent = text || '';
+    if (tr) tr.classList.toggle('ind', !!text);
+    $('progfill').style.width = text ? '35%' : '0%';
+  }
+  var briefBusy = false;
+  function autoBrief() { if (!S.brief && store('nd_key') && S.doc) makeBrief(); }
+  function makeBrief() {
+    var key = store('nd_key');
+    if (!key || briefBusy || !S.doc) return;
+    if (tagging) { setTimeout(makeBrief, 3000); return; }
+    var cut = Date.now() - 24 * 3600000;
+    var items = base().filter(function (i) { return Date.parse(i.published) >= cut; }).slice(0, 120);
+    if (items.length < 10) items = base().slice(0, 120);
+    if (!items.length) { S.briefError = 'No headlines in the current time range.'; render(); return; }
+    var today = dayStr(), prev = loadBriefs().filter(function (b) { return b.date !== today; })[0] || null;
+    var prevText = prev ? 'PREVIOUS BRIEFING (' + prev.date + '):\n' + prev.sections.map(function (x) { return '- ' + x.title + ': ' + x.summary; }).join('\n') + '\n\n' : '';
+    var prompt = 'You write a neutral daily news briefing for one reader from the headlines below. Each headline is labelled with its outlet and that outlet\'s rough political lean. ' +
+      'Use ONLY the headlines and snippets. Do not add facts, numbers or quotes that are not in them. If coverage is thin, say so. No hype, no opinions.\n' +
+      'Return ONLY JSON: {"overview":string under 300 chars,"sections":[5 to 7 objects {"title":string,"summary":string of 2 to 3 sentences,"why":string of one sentence on why it matters,' +
+      '"framing":string or null describing how left, center and right outlets differ, only if the headlines show it,"refs":[numbers of the headlines used]}],' +
+      '"followups":[objects {"title":string,"update":string,"status":"developing" or "resolved" or "quiet"}],"watch":[up to 4 short strings on what to watch next]}.\n' +
+      'Order sections by how many outlets cover them. "followups": for each story in the PREVIOUS BRIEFING, say what changed in today\'s headlines, or status "quiet" with update "No new coverage" if nothing; use an empty array if there is no previous briefing.\n\n' +
+      prevText + 'HEADLINES:\n' + items.map(function (i, n) {
+        return n + '. [' + i.source + '|' + i.lean + '] ' + i.title + (i.snippet ? ' \u2014 ' + snip(i.snippet).slice(0, 160) : '');
+      }).join('\n');
+    briefBusy = true; S.briefError = ''; indet('Writing your briefing\u2026'); render();
+    pickModel(key).then(function (model) {
+      return gfetch(GBASE + 'models/' + model + ':generateContent', {
+        method: 'POST', headers: { 'x-goog-api-key': key, 'content-type': 'application/json' },
+        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json', temperature: 0.3 } })
+      }).then(function (r) {
+        if (!r.ok) { if (r.status === 404) store('nd_model', null); throw new Error('Gemini ' + r.status + ([429, 503].indexOf(r.status) !== -1 ? ' (busy, try again in a minute)' : '')); }
+        return r.json();
+      }).then(function (b) { return { b: b, model: model }; });
+    }).then(function (x) {
+      var parts = (x.b.candidates && x.b.candidates[0] && x.b.candidates[0].content.parts) || [];
+      var text = parts.map(function (p) { return p.text || ''; }).join('');
+      var o = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1));
+      if (!o || !Array.isArray(o.sections) || !o.sections.length) throw new Error('empty briefing');
+      var str = function (v, n) { return String(v == null ? '' : v).slice(0, n); };
+      var brief = {
+        date: today, at: new Date().toISOString(), model: x.model, overview: str(o.overview, 400), prevDate: prev ? prev.date : null,
+        sections: o.sections.slice(0, 8).map(function (sec) {
+          var links = [], seenL = {};
+          (Array.isArray(sec.refs) ? sec.refs : []).forEach(function (n) {
+            var it = items[n]; if (!it || seenL[it.id] || links.length >= 6) return; seenL[it.id] = 1;
+            links.push({ title: it.title, link: it.link, source: it.source });
+          });
+          return { title: str(sec.title, 120), summary: str(sec.summary, 600), why: str(sec.why, 300), framing: sec.framing ? str(sec.framing, 400) : '', links: links };
+        }),
+        followups: (Array.isArray(o.followups) ? o.followups : []).slice(0, 8).map(function (f) {
+          return { title: str(f.title, 120), update: str(f.update, 300), status: ['developing', 'resolved', 'quiet'].indexOf(f.status) !== -1 ? f.status : 'developing' };
+        }),
+        watch: (Array.isArray(o.watch) ? o.watch : []).slice(0, 4).map(function (w) { return str(w, 140); })
+      };
+      store('nd_brief_' + today, JSON.stringify(brief));
+      loadBriefs().slice(8).forEach(function (b) { store('nd_brief_' + b.date, null); });
+      S.brief = brief; briefBusy = false; indet(''); render();
+    }).catch(function (e) { briefBusy = false; indet(''); S.briefError = 'Could not write the briefing: ' + e.message; render(); });
+  }
+  function renderBrief() {
+    if (!store('nd_key')) return '<p class="empty">The briefing uses your Gemini key. Tap the gear to add it.</p>';
+    var b = S.brief, h = S.briefError ? '<p class="empty">' + esc(S.briefError) + '</p>' : '';
+    if (!b) return h + (briefBusy ? '' : '<p class="empty">No briefing yet today.<br><button id="briefbtn" style="margin-top:12px">Write today\'s briefing</button></p>');
+    h += '<div class="card"><div class="meta"><span class="chip">' + esc(b.date) + '</span><span>by ' + esc(b.model) + '</span></div>' +
+      '<h2 style="margin-top:8px">' + esc(b.overview) + '</h2><div class="two"><button id="briefspeak">\uD83D\uDD0A Read aloud</button><button id="briefregen">Rewrite</button></div></div>';
+    if (b.followups && b.followups.length) {
+      h += '<div class="card"><h2>Follow-ups from ' + esc(b.prevDate || 'before') + '</h2>' + b.followups.map(function (f) {
+        return '<div class="row"><span class="dot ' + (f.status === 'resolved' ? 'c' : f.status === 'quiet' ? '' : 'r') + '"></span><div><b>' + esc(f.title) + '</b> <span class="chip">' + esc(f.status) + '</span><small>' + esc(f.update) + '</small></div></div>';
+      }).join('') + '</div>';
+    } else if (!b.prevDate) {
+      h += '<p class="muted">Follow-ups appear from tomorrow. Open the Brief tab each day and it will compare against the last briefing saved on this device.</p>';
+    }
+    b.sections.forEach(function (sec) {
+      h += '<div class="card"><h2>' + esc(sec.title) + '</h2><p>' + esc(sec.summary) + '</p>' + (sec.why ? '<p class="muted">Why it matters: ' + esc(sec.why) + '</p>' : '') +
+        (sec.framing ? '<details><summary>How coverage differs</summary><p class="snip">' + esc(sec.framing) + '</p></details>' : '') +
+        (sec.links && sec.links.length ? '<details><summary>Sources (' + sec.links.length + ')</summary>' + sec.links.map(function (l) {
+          var src = S.src[l.source] || {}, ln = LCLS[src.lean] || 'c';
+          return '<div class="row"><span class="dot ' + ln + '"></span><div><a href="' + esc(safeUrl(l.link)) + '" target="_blank" rel="noopener noreferrer">' + esc(l.title) + '</a><small>' + esc(src.name || l.source) + lock(l.source) + '</small></div></div>';
+        }).join('') + '</details>' : '') + '</div>';
+    });
+    if (b.watch && b.watch.length) h += '<div class="card"><h2>Watch next</h2>' + b.watch.map(function (w) { return '<div class="row"><span class="dot c"></span><div>' + esc(w) + '</div></div>'; }).join('') + '</div>';
+    return h + '<p class="muted">Written by AI from headlines and short snippets only, not the full articles. Check the sources for anything that matters.</p>';
+  }
+  function speakBrief() {
+    if (!('speechSynthesis' in window) || !S.brief) return;
+    if (speechSynthesis.speaking) { speechSynthesis.cancel(); return; }
+    var b = S.brief, t = b.overview + '. ' + b.sections.map(function (x) { return x.title + '. ' + x.summary; }).join(' ');
+    speechSynthesis.speak(new SpeechSynthesisUtterance(t));
+  }
+
   // ---------- data ----------
   function load() {
     return Promise.all([
@@ -154,6 +257,7 @@
       S.doc = a[0]; S.hist = a[1];
       S.src = {}; S.doc.sources.forEach(function (s) { S.src[s.id] = s; });
       applyLocalTags();
+      S.brief = loadBriefs().filter(function (b) { return b.date === dayStr(); })[0] || null;
       header();
       render();
       tagLocally(0);
@@ -170,6 +274,7 @@
 
   // ---------- filters ----------
   function renderFilters() {
+    if (S.view === 'brief') { $('filters').innerHTML = ''; return; }
     var h = '', k;
     var show = S.view !== 'charts';
     if (show) {
@@ -307,13 +412,13 @@
   function render() {
     if (!S.doc) return;
     renderFilters();
-    var h = S.view === 'stories' ? renderStories() : S.view === 'latest' ? renderLatest() : chartVolume() + chartTopics() + chartTone();
+    var h = S.view === 'stories' ? renderStories() : S.view === 'latest' ? renderLatest() : S.view === 'brief' ? renderBrief() : chartVolume() + chartTopics() + chartTone();
     $('main').innerHTML = h;
     Array.prototype.forEach.call(document.querySelectorAll('#tabs button'), function (b) { b.classList.toggle('on', b.getAttribute('data-view') === S.view); });
   }
 
   $('tabs').addEventListener('click', function (e) {
-    var v = e.target.getAttribute('data-view'); if (v) { S.view = v; render(); window.scrollTo(0, 0); }
+    var v = e.target.getAttribute('data-view'); if (v) { S.view = v; render(); window.scrollTo(0, 0); if (v === 'brief') autoBrief(); }
   });
   $('filters').addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b) return;
@@ -324,6 +429,12 @@
   $('main').addEventListener('click', function (e) {
     var t = e.target.getAttribute && e.target.getAttribute('data-topic');
     if (t) { S.topic = t; S.view = 'stories'; render(); window.scrollTo(0, 0); }
+  });
+  $('main').addEventListener('click', function (e) {
+    var id = e.target.id;
+    if (id === 'briefbtn') makeBrief();
+    else if (id === 'briefregen') { S.brief = null; makeBrief(); }
+    else if (id === 'briefspeak') speakBrief();
   });
   $('reload').addEventListener('click', load);
   function seg(key, opts) {

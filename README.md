@@ -25,6 +25,10 @@ The hourly Action needs no secret. It collects headlines with keyword topic tags
 
 Optional: set a `GEMINI_API_KEY` or `ANTHROPIC_API_KEY` repo secret and the Action tags for everyone, so every device sees stories.
 
+## Brief tab
+
+Once a day (first time you open the Brief tab) your Gemini key writes a neutral briefing from the last 24h of headlines: overview, 5 to 7 stories with why it matters, how left/center/right framing differs, source links, and what to watch. It also reads the previous saved briefing and reports follow-ups on those stories. Briefings are cached in your browser (last 8 days), so follow-ups only work on a device that opened the tab on earlier days. Read aloud uses the phone's built-in voice.
+
 ## Stocks page
 
 `stocks.html` shows about 55 large US stocks and index ETFs (list in `stocks.json`). The hourly Action fetches 3 months of daily prices from Yahoo (`scripts/quotes.mjs`, unofficial endpoint, so it can break). On your device, the same saved Gemini key picks 6 stocks from the price moves plus recent headlines, once a day, cached locally. Charts and the movers table need no key. Not financial advice.
