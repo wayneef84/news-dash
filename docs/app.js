@@ -76,7 +76,7 @@
     var list = order.map(function (k) { return groups[k]; }).filter(function (g) { return g.length > 1; })
       .sort(function (a, b) { return b.length - a.length || Date.parse(b[0].published) - Date.parse(a[0].published); });
     if (!list.length) {
-      return '<p class="empty">' + (S.doc.model ? 'No multi-outlet stories match these filters.' : 'Stories need AI tagging. Add the ANTHROPIC_API_KEY secret, or use the Latest tab.') + '</p>';
+      return '<p class="empty">' + (S.doc.model ? 'No multi-outlet stories match these filters.' : 'Stories need AI tagging. Add the GEMINI_API_KEY secret (see the gear), or use the Latest tab.') + '</p>';
     }
     return list.map(function (g) {
       var b = leanBar(g), sides = ['left', 'center', 'right'].filter(function (k) { return b.n[k]; });
@@ -151,7 +151,7 @@
       '<svg viewBox="0 0 ' + W + ' ' + (rows.length * rh) + '" role="img" aria-label="Topic mix by lean">' + h + '</svg></div>';
   }
   function chartTone() {
-    if (!S.doc.model) return '<div class="chart"><h3>Tone by outlet</h3><p class="muted">Needs AI tagging. Add the ANTHROPIC_API_KEY secret.</p></div>';
+    if (!S.doc.model) return '<div class="chart"><h3>Tone by outlet</h3><p class="muted">Needs AI tagging. Add the GEMINI_API_KEY secret (see the gear).</p></div>';
     var agg = {};
     S.doc.items.forEach(function (i) {
       if (!i.tagged || (S.topic && i.topic !== S.topic)) return;

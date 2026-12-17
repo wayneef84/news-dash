@@ -5,8 +5,11 @@ import { createHash } from 'node:crypto';
 
 const ROOT = new URL('../', import.meta.url);
 const DATA = new URL('docs/data/', ROOT);
-const MODEL = process.env.NEWS_MODEL || 'claude-haiku-5-5';
-const KEY = process.env.ANTHROPIC_API_KEY;
+// Provider: GEMINI_API_KEY (free tier) wins, else ANTHROPIC_API_KEY, else keyword fallback.
+const GEMINI_KEY = process.env.GEMINI_API_KEY;
+const ANTHROPIC_KEY = process.env.ANTHROPIC_API_KEY;
+const KEY = GEMINI_KEY || ANTHROPIC_KEY;
+let MODEL = process.env.NEWS_MODEL || (GEMINI_KEY ? '' : 'claude-haiku-5-5');
 const KEEP_HOURS = 72;
 const PER_FEED = 25;
 const CHUNK = 100;
@@ -79,6 +82,43 @@ const fallbackTag = (i) => ({
   sentiment: 0, entities: [], story: null,
 });
 
+async function callClaude(prompt) {
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'x-api-key': ANTHROPIC_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+    body: JSON.stringify({ model: MODEL, max_tokens: 16000, messages: [{ role: 'user', content: prompt }] }),
+    signal: AbortSignal.timeout(180000),
+  });
+  if (!res.ok) throw new Error('API ' + res.status + ' ' + (await res.text()).slice(0, 200));
+  const body = await res.json();
+  return (body.content || []).filter((c) => c.type === 'text').map((c) => c.text).join('');
+}
+
+const GBASE = 'https://generativelanguage.googleapis.com/v1beta/';
+async function pickGeminiModel() {
+  const res = await fetch(GBASE + 'models?pageSize=200', { headers: { 'x-goog-api-key': GEMINI_KEY }, signal: AbortSignal.timeout(30000) });
+  if (!res.ok) throw new Error('Gemini list ' + res.status + ' ' + (await res.text()).slice(0, 200));
+  const names = ((await res.json()).models || [])
+    .filter((m) => (m.supportedGenerationMethods || []).includes('generateContent') && /flash-lite/i.test(m.name) && !/preview|exp|image|tts|live/i.test(m.name))
+    .map((m) => m.name.replace(/^models\//, ''));
+  // highest version number first (3.5 before 3.1 before 2.5)
+  names.sort((a, b) => parseFloat((b.match(/(\d+(?:\.\d+)?)/) || [0, 0])[1]) - parseFloat((a.match(/(\d+(?:\.\d+)?)/) || [0, 0])[1]));
+  if (!names.length) throw new Error('no flash-lite model available to this key');
+  return names[0];
+}
+async function callGemini(prompt) {
+  if (!MODEL) { MODEL = await pickGeminiModel(); console.log('using Gemini model', MODEL); }
+  const res = await fetch(GBASE + 'models/' + MODEL + ':generateContent', {
+    method: 'POST',
+    headers: { 'x-goog-api-key': GEMINI_KEY, 'content-type': 'application/json' },
+    body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json', temperature: 0.2 } }),
+    signal: AbortSignal.timeout(180000),
+  });
+  if (!res.ok) throw new Error('Gemini ' + res.status + ' ' + (await res.text()).slice(0, 200));
+  const body = await res.json();
+  return ((body.candidates && body.candidates[0] && body.candidates[0].content.parts) || []).map((p) => p.text || '').join('');
+}
+
 async function claudeTag(items, knownStories) {
   const list = items.map((i, n) => n + '. [' + i.source + '] ' + i.title).join('\n');
   const prompt =
@@ -88,15 +128,7 @@ async function claudeTag(items, knownStories) {
     'Headlines about the same event from different outlets MUST get the identical story slug. ' +
     'Reuse a slug from this list when the event matches: ' + JSON.stringify(knownStories.slice(0, 80)) + '\n' +
     'Sentiment is the tone of the underlying event, not the outlet\'s opinion. Use null story for one-off items.\n\nHEADLINES:\n' + list;
-  const res = await fetch('https://api.anthropic.com/v1/messages', {
-    method: 'POST',
-    headers: { 'x-api-key': KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-    body: JSON.stringify({ model: MODEL, max_tokens: 16000, messages: [{ role: 'user', content: prompt }] }),
-    signal: AbortSignal.timeout(180000),
-  });
-  if (!res.ok) throw new Error('API ' + res.status + ' ' + (await res.text()).slice(0, 200));
-  const body = await res.json();
-  const text = (body.content || []).filter((c) => c.type === 'text').map((c) => c.text).join('');
+  const text = GEMINI_KEY ? await callGemini(prompt) : await callClaude(prompt);
   const arr = JSON.parse(text.slice(text.indexOf('['), text.lastIndexOf(']') + 1));
   const out = new Map();
   for (const t of arr) if (Number.isInteger(t.i) && items[t.i]) out.set(t.i, t);
@@ -179,7 +211,7 @@ for (const i of fresh) {
 for (const day of Object.keys(history.days).sort().slice(0, -60)) delete history.days[day]; // keep 60 days
 
 await mkdir(DATA, { recursive: true });
-const out = { updated: new Date().toISOString(), model: KEY ? MODEL : null, topics: TOPICS, sources: feeds.map(({ id, name, lean }) => ({ id, name, lean })), items };
+const out = { updated: new Date().toISOString(), model: items.some((i) => i.tagged) ? (MODEL || null) : null, topics: TOPICS, sources: feeds.map(({ id, name, lean }) => ({ id, name, lean })), items };
 await writeFile(new URL('news.json', DATA), JSON.stringify(out));
 await writeFile(new URL('history.json', DATA), JSON.stringify(history));
 console.log('fetched', fetched.length, 'new', fresh.length, 'kept', items.length, KEY ? 'llm' : 'fallback-tags');
