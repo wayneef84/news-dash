@@ -31,10 +31,10 @@
   <div class="sheet" role="dialog" aria-label="Settings">
     <h2>Settings</h2>
     <p id="aistatus" class="muted"></p>
-    <p class="muted">The AI key is stored in GitHub, never in this app. These links open the pages where you set it up.</p>
-    <a class="btn" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">1. Get a free Gemini API key (Google)</a>
-    <a class="btn" href="https://github.com/wayneef84/news-dash/settings/secrets/actions/new" target="_blank" rel="noopener noreferrer">2. Add it as GEMINI_API_KEY (GitHub)</a>
-    <a class="btn" href="https://github.com/wayneef84/news-dash/actions/workflows/refresh.yml" target="_blank" rel="noopener noreferrer">3. Run workflow to refresh now</a>
+    <label class="muted" for="keybox">Gemini API key (saved only on this device)</label>
+    <input id="keybox" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste key here">
+    <div class="two"><button id="keysave">Save</button><button id="keyclear">Remove</button></div>
+    <a class="btn" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Get a free Gemini key (Google)</a>
     <button id="closeset" class="close">Close</button>
   </div>
 </div>

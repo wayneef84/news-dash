@@ -17,12 +17,13 @@ Every viewer sees the same JSON. Views (Stories, Latest, Charts) are just render
 
 ## Setup
 
-1. Get a free key at https://aistudio.google.com/apikey. Repo Settings > Secrets and variables > Actions > add `GEMINI_API_KEY`. (`ANTHROPIC_API_KEY` also works, paid. Gemini wins if both are set.)
-2. Settings > Pages > Deploy from branch `main`, folder `/docs`.
-3. Actions tab > refresh-news > Run workflow (first run).
-4. On a phone, open the Pages URL and Add to Home Screen.
+1. Settings > Pages > Deploy from branch `main`, folder `/docs`.
+2. Open the Pages URL. Tap the gear, paste a free Gemini key (link inside, https://aistudio.google.com/apikey) and Save.
+3. On a phone, Add to Home Screen.
 
-Without the key the script still runs with keyword topic tags. Stories and the tone chart need the key.
+The hourly Action needs no secret. It collects headlines with keyword topic tags. The app tags new headlines in your browser with your key (stored in localStorage on that device only) and caches the results there. Devices without a key see keyword tags only.
+
+Optional: set a `GEMINI_API_KEY` or `ANTHROPIC_API_KEY` repo secret and the Action tags for everyone, so every device sees stories.
 
 ## Local
 
