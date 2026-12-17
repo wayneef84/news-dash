@@ -51,4 +51,11 @@ svg .hit:hover { opacity: .8; }
 .legend .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; }
 #tip { position: fixed; z-index: 20; background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
   padding: 6px 10px; font-size: .8rem; pointer-events: none; max-width: 240px; box-shadow: 0 4px 16px #0006; }
+.modal { position: fixed; inset: 0; z-index: 30; background: #000a; display: flex; align-items: flex-end; justify-content: center; }
+.modal[hidden] { display: none; }
+.sheet { background: var(--panel); width: 100%; max-width: 480px; border-radius: 16px 16px 0 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); }
+.sheet h2 { margin: 0 0 6px; font-size: 1.1rem; }
+.btn { display: flex; align-items: center; min-height: 48px; padding: 0 14px; margin: 8px 0; border: 1px solid var(--line);
+  border-radius: 10px; color: var(--accent); text-decoration: none; background: var(--bg); }
+.close { width: 100%; margin-top: 6px; }
 .empty { text-align: center; color: var(--muted); padding: 40px 10px; }

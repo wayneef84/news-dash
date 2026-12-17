@@ -194,6 +194,13 @@
     if (t) { S.topic = t; S.view = 'stories'; render(); window.scrollTo(0, 0); }
   });
   $('reload').addEventListener('click', load);
+  function openSettings() {
+    $('aistatus').textContent = S.doc && S.doc.model ? 'AI tagging is on (' + S.doc.model + ').' : 'AI tagging is off. Stories and tone need an API key.';
+    $('settings').hidden = false;
+  }
+  $('gear').addEventListener('click', openSettings);
+  $('closeset').addEventListener('click', function () { $('settings').hidden = true; });
+  $('settings').addEventListener('click', function (e) { if (e.target === $('settings')) $('settings').hidden = true; });
 
   // tooltip for chart marks (hover or tap)
   var tip = $('tip');
