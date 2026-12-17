@@ -79,3 +79,5 @@ svg .hit:hover { opacity: .8; }
 .grp { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; font-weight: 600; font-size: .9rem; }
 .grp button { min-height: 32px; font-size: .75rem; padding: 0 10px; margin-left: 6px; }
 .sw2 { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; }
+.navbtn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; background: var(--panel);
+  border: 1px solid var(--line); border-radius: 8px; text-decoration: none; }

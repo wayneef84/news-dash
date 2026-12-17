@@ -25,6 +25,10 @@ The hourly Action needs no secret. It collects headlines with keyword topic tags
 
 Optional: set a `GEMINI_API_KEY` or `ANTHROPIC_API_KEY` repo secret and the Action tags for everyone, so every device sees stories.
 
+## Stocks page
+
+`stocks.html` shows about 55 large US stocks and index ETFs (list in `stocks.json`). The hourly Action fetches 3 months of daily prices from Yahoo (`scripts/quotes.mjs`, unofficial endpoint, so it can break). On your device, the same saved Gemini key picks 6 stocks from the price moves plus recent headlines, once a day, cached locally. Charts and the movers table need no key. Not financial advice.
+
 ## Local
 
 ```

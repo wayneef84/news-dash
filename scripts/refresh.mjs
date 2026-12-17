@@ -216,7 +216,7 @@ for (const i of fresh) {
 for (const day of Object.keys(history.days).sort().slice(0, -60)) delete history.days[day]; // keep 60 days
 
 await mkdir(DATA, { recursive: true });
-const out = { updated: new Date().toISOString(), model: items.some((i) => i.tagged) ? (MODEL || null) : null, topics: TOPICS, sources: feeds.map(({ id, name, lean }) => ({ id, name, lean })), items };
+const out = { updated: new Date().toISOString(), model: items.some((i) => i.tagged) ? (MODEL || null) : null, topics: TOPICS, sources: feeds.map(({ id, name, lean, paywall }) => ({ id, name, lean, paywall: paywall || 'no' })), items };
 await writeFile(new URL('news.json', DATA), JSON.stringify(out));
 await writeFile(new URL('history.json', DATA), JSON.stringify(history));
 console.log('fetched', fetched.length, 'new', fresh.length, 'kept', items.length, KEY ? 'llm' : 'fallback-tags');

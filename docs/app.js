@@ -5,7 +5,7 @@
   var LCOL = { left: 'var(--left)', center: 'var(--center)', right: 'var(--right)' };
   var $ = function (id) { return document.getElementById(id); };
   var S = { view: 'stories', lean: null, topic: null, doc: null, hist: { days: {} } };
-  var P = { hidden: {}, hours: 72, snippets: true, size: 'm', theme: 'auto' };
+  var P = { hidden: {}, hours: 72, snippets: true, size: 'm', theme: 'auto', paywall: 'off' };
   try { var saved = JSON.parse(localStorage.getItem('nd_prefs') || '{}'); for (var pk in saved) if (pk in P) P[pk] = saved[pk]; } catch (e) {}
   function savePrefs() { store('nd_prefs', JSON.stringify(P)); }
   function applyPrefs() {
@@ -15,7 +15,13 @@
   }
   function base() {
     var cut = Date.now() - P.hours * 3600000;
-    return S.doc.items.filter(function (i) { return !P.hidden[i.source] && Date.parse(i.published) >= cut; });
+    return S.doc.items.filter(function (i) {
+      if (P.hidden[i.source] || Date.parse(i.published) < cut) return false;
+      var pw = (S.src[i.source] || {}).paywall;
+      if (P.paywall === 'hard' && pw === 'yes') return false;
+      if (P.paywall === 'any' && (pw === 'yes' || pw === 'metered')) return false;
+      return true;
+    });
   }
   function snip(t) {
     t = String(t || '');
@@ -31,6 +37,7 @@
     if (m < 1440) return Math.round(m / 60) + 'h ago';
     return Math.round(m / 1440) + 'd ago';
   }
+  function lock(id) { var p = (S.src[id] || {}).paywall; return p === 'yes' ? ' \uD83D\uDD12' : p === 'metered' ? ' \uD83D\uDD13' : ''; }
   function safeUrl(u) { return /^https?:\/\//i.test(u) ? u : '#'; }
 
   // ---------- local AI tagging (key never leaves this device except to Google) ----------
@@ -176,7 +183,7 @@
   }
   function row(i) {
     return '<div class="row"><span class="dot ' + LCLS[i.lean] + '"></span><div><a href="' + esc(safeUrl(i.link)) + '" target="_blank" rel="noopener noreferrer">' + esc(i.title) + '</a>' +
-      '<small>' + esc((S.src[i.source] || {}).name || i.source) + ' &middot; ' + ago(i.published) + '</small></div></div>';
+      '<small>' + esc((S.src[i.source] || {}).name || i.source) + lock(i.source) + ' &middot; ' + ago(i.published) + '</small></div></div>';
   }
   function renderStories() {
     var groups = {}, order = [];
@@ -204,7 +211,7 @@
     if (!items.length) return '<p class="empty">Nothing matches these filters.</p>';
     return items.map(function (i) {
       return '<div class="card"><div class="meta"><span class="dot ' + LCLS[i.lean] + '" style="width:10px;height:10px;border-radius:50%;display:inline-block"></span>' +
-        '<span>' + esc((S.src[i.source] || {}).name || i.source) + '</span><span class="chip">' + esc(i.topic) + '</span><span>' + ago(i.published) + '</span></div>' +
+        '<span>' + esc((S.src[i.source] || {}).name || i.source) + lock(i.source) + '</span><span class="chip">' + esc(i.topic) + '</span><span>' + ago(i.published) + '</span></div>' +
         '<h2 style="margin-top:6px"><a style="color:inherit;text-decoration:none" href="' + esc(safeUrl(i.link)) + '" target="_blank" rel="noopener noreferrer">' + esc(i.title) + '</a></h2>' +
         (P.snippets && i.snippet ? '<p class="snip">' + esc(snip(i.snippet)) + '</p>' : '') + '</div>';
     }).join('');
@@ -313,6 +320,7 @@
   }
   function renderPrefs() {
     var h = '<h3>Time range</h3>' + seg('hours', [[6, '6 hours'], [24, '24 hours'], [72, '3 days']]) +
+      '<h3>Paywalls</h3>' + seg('paywall', [['off', 'Show all'], ['hard', 'Hide locked'], ['any', 'Hide all paywalls']]) + '<p class="muted">\uD83D\uDD12 locked, \uD83D\uDD13 a few free articles. Hidden sources are skipped everywhere, including AI tagging.</p>' +
       '<h3>Text size</h3>' + seg('size', [['s', 'Small'], ['m', 'Medium'], ['l', 'Large']]) +
       '<h3>Theme</h3>' + seg('theme', [['auto', 'Auto'], ['dark', 'Dark'], ['light', 'Light']]) +
       '<label class="chk"><input type="checkbox" data-pref="snippets"' + (P.snippets ? ' checked' : '') + '> Show article summaries</label>' +

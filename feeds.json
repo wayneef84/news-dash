@@ -1,25 +1,131 @@
 {
-  "_note": "lean is a rough editorial placement (AllSides-style), not a fact claim. left = left or lean-left, right = right or lean-right. Edit freely.",
+  "_note": "lean is a rough editorial placement (AllSides-style), not a fact claim. left = left or lean-left, right = right or lean-right. Edit freely. paywall: yes = hard or mostly locked, metered = a few free articles then locked, no = free. Rough guess, edit freely.",
   "feeds": [
-    { "id": "motherjones", "name": "Mother Jones", "lean": "left", "url": "https://www.motherjones.com/feed/" },
-    { "id": "vox", "name": "Vox", "lean": "left", "url": "https://www.vox.com/rss/index.xml" },
-    { "id": "salon", "name": "Salon", "lean": "left", "url": "https://www.salon.com/feed/" },
-    { "id": "nyt", "name": "New York Times", "lean": "left", "url": "https://rss.nytimes.com/services/xml/rss/nyt/HomePage.xml" },
-    { "id": "wapo", "name": "Washington Post", "lean": "left", "url": "https://feeds.washingtonpost.com/rss/national" },
-    { "id": "npr", "name": "NPR", "lean": "left", "url": "https://feeds.npr.org/1001/rss.xml" },
-
-    { "id": "bbc", "name": "BBC News", "lean": "center", "url": "https://feeds.bbci.co.uk/news/rss.xml" },
-    { "id": "pbs", "name": "PBS NewsHour", "lean": "center", "url": "https://www.pbs.org/newshour/feeds/rss/headlines" },
-    { "id": "cbs", "name": "CBS News", "lean": "center", "url": "https://www.cbsnews.com/latest/rss/main" },
-    { "id": "thehill", "name": "The Hill", "lean": "center", "url": "https://thehill.com/homenews/feed/" },
-    { "id": "aljazeera", "name": "Al Jazeera", "lean": "center", "url": "https://www.aljazeera.com/xml/rss/all.xml" },
-    { "id": "csmonitor", "name": "Christian Science Monitor", "lean": "center", "url": "https://www.csmonitor.com/rss/world" },
-
-    { "id": "fox", "name": "Fox News", "lean": "right", "url": "https://moxie.foxnews.com/google-publisher/latest.xml" },
-    { "id": "nypost", "name": "New York Post", "lean": "right", "url": "https://nypost.com/feed/" },
-    { "id": "washexaminer", "name": "Washington Examiner", "lean": "right", "url": "https://www.washingtonexaminer.com/feed" },
-    { "id": "nationalreview", "name": "National Review", "lean": "right", "url": "https://www.nationalreview.com/feed/" },
-    { "id": "washtimes", "name": "Washington Times", "lean": "right", "url": "https://www.washingtontimes.com/rss/headlines/news/" },
-    { "id": "dailycaller", "name": "Daily Caller", "lean": "right", "url": "https://dailycaller.com/feed/" }
+    {
+      "id": "motherjones",
+      "name": "Mother Jones",
+      "lean": "left",
+      "url": "https://www.motherjones.com/feed/",
+      "paywall": "no"
+    },
+    {
+      "id": "vox",
+      "name": "Vox",
+      "lean": "left",
+      "url": "https://www.vox.com/rss/index.xml",
+      "paywall": "no"
+    },
+    {
+      "id": "salon",
+      "name": "Salon",
+      "lean": "left",
+      "url": "https://www.salon.com/feed/",
+      "paywall": "no"
+    },
+    {
+      "id": "nyt",
+      "name": "New York Times",
+      "lean": "left",
+      "url": "https://rss.nytimes.com/services/xml/rss/nyt/HomePage.xml",
+      "paywall": "yes"
+    },
+    {
+      "id": "wapo",
+      "name": "Washington Post",
+      "lean": "left",
+      "url": "https://feeds.washingtonpost.com/rss/national",
+      "paywall": "yes"
+    },
+    {
+      "id": "npr",
+      "name": "NPR",
+      "lean": "left",
+      "url": "https://feeds.npr.org/1001/rss.xml",
+      "paywall": "no"
+    },
+    {
+      "id": "bbc",
+      "name": "BBC News",
+      "lean": "center",
+      "url": "https://feeds.bbci.co.uk/news/rss.xml",
+      "paywall": "no"
+    },
+    {
+      "id": "pbs",
+      "name": "PBS NewsHour",
+      "lean": "center",
+      "url": "https://www.pbs.org/newshour/feeds/rss/headlines",
+      "paywall": "no"
+    },
+    {
+      "id": "cbs",
+      "name": "CBS News",
+      "lean": "center",
+      "url": "https://www.cbsnews.com/latest/rss/main",
+      "paywall": "no"
+    },
+    {
+      "id": "thehill",
+      "name": "The Hill",
+      "lean": "center",
+      "url": "https://thehill.com/homenews/feed/",
+      "paywall": "no"
+    },
+    {
+      "id": "aljazeera",
+      "name": "Al Jazeera",
+      "lean": "center",
+      "url": "https://www.aljazeera.com/xml/rss/all.xml",
+      "paywall": "no"
+    },
+    {
+      "id": "csmonitor",
+      "name": "Christian Science Monitor",
+      "lean": "center",
+      "url": "https://www.csmonitor.com/rss/world",
+      "paywall": "metered"
+    },
+    {
+      "id": "fox",
+      "name": "Fox News",
+      "lean": "right",
+      "url": "https://moxie.foxnews.com/google-publisher/latest.xml",
+      "paywall": "no"
+    },
+    {
+      "id": "nypost",
+      "name": "New York Post",
+      "lean": "right",
+      "url": "https://nypost.com/feed/",
+      "paywall": "metered"
+    },
+    {
+      "id": "washexaminer",
+      "name": "Washington Examiner",
+      "lean": "right",
+      "url": "https://www.washingtonexaminer.com/feed",
+      "paywall": "no"
+    },
+    {
+      "id": "nationalreview",
+      "name": "National Review",
+      "lean": "right",
+      "url": "https://www.nationalreview.com/feed/",
+      "paywall": "metered"
+    },
+    {
+      "id": "washtimes",
+      "name": "Washington Times",
+      "lean": "right",
+      "url": "https://www.washingtontimes.com/rss/headlines/news/",
+      "paywall": "no"
+    },
+    {
+      "id": "dailycaller",
+      "name": "Daily Caller",
+      "lean": "right",
+      "url": "https://dailycaller.com/feed/",
+      "paywall": "no"
+    }
   ]
 }

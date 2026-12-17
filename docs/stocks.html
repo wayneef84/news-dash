@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1419">
+<title>Stocks - News Dash</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="stocks.css">
+</head>
+<body>
+<header>
+  <div class="top">
+    <a class="nav" href="./" aria-label="Back to news">&#x2190; News</a>
+    <h1>Stocks</h1>
+    <span id="updated" class="muted"></span>
+    <button id="refresh" aria-label="Pick again">&#x21bb;</button>
+  </div>
+  <nav id="tabs" role="tablist">
+    <button data-view="picks" class="on">AI picks</button>
+    <button data-view="movers">Movers</button>
+  </nav>
+  <div id="prog" hidden><div class="track ind"><i id="progfill"></i></div><span id="progtxt" class="muted"></span></div>
+  <div id="filters"></div>
+</header>
+<main id="main" aria-live="polite"><p class="muted pad">Loading&hellip;</p></main>
+<p class="foot muted">AI ideas from recent price moves and news headlines. Not financial advice. The model can be wrong and does not know your goals. Prices come from Yahoo Finance and can be delayed.</p>
+
+<div id="chartsheet" class="modal" hidden>
+  <div class="sheet" role="dialog" aria-label="Price chart">
+    <div id="chartbody"></div>
+    <button id="closechart" class="close">Close</button>
+  </div>
+</div>
+<script src="stocks.js"></script>
+</body>
+</html>

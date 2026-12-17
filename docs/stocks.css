@@ -1,0 +1,35 @@
+:root { --up: #34d399; --dn: #f87171; }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { --up: #15803d; --dn: #b91c1c; } }
+:root[data-theme="light"] { --up: #15803d; --dn: #b91c1c; }
+.nav { color: var(--accent); text-decoration: none; font-size: .9rem; min-height: 44px; display: flex; align-items: center; }
+.up { color: var(--up); } .dn { color: var(--dn); }
+.pick { cursor: pointer; }
+.ph { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.ph b { font-size: 1.1rem; }
+.ph .px { margin-left: auto; font-variant-numeric: tabular-nums; }
+.spark { width: 100%; height: 44px; margin: 6px 0; }
+.spark polyline { fill: none; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.spark .up { stroke: var(--up); } .spark .dn { stroke: var(--dn); }
+.pick p { margin: 6px 0 0; font-size: .92rem; }
+.chip.bull { color: var(--up); border-color: var(--up); }
+.chip.bear { color: var(--dn); border-color: var(--dn); }
+.tbl .r { display: grid; grid-template-columns: 1fr 64px 56px 56px 56px; gap: 4px; align-items: center; padding: 8px 4px;
+  border-bottom: 1px solid var(--line); min-height: 48px; font-size: .85rem; cursor: pointer; font-variant-numeric: tabular-nums; }
+.tbl .r > span:not(:first-child) { text-align: right; }
+.tbl .hd { color: var(--muted); font-size: .72rem; cursor: default; position: sticky; top: 0; background: var(--bg); }
+.tbl .hd button { min-height: 32px; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: right; }
+.tbl .hd button.on { color: var(--accent); }
+.tbl small { display: block; color: var(--muted); font-size: .72rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tbl b { font-size: .95rem; }
+.foot { max-width: 900px; margin: 0 auto; padding: 0 12px 30px; font-size: .75rem; }
+.track.ind i { width: 35%; animation: slide 1.1s ease-in-out infinite; }
+@keyframes slide { 0% { margin-left: -35%; } 100% { margin-left: 100%; } }
+#chartbody h2 { margin: 0; font-size: 1.1rem; }
+#cinfo { font-variant-numeric: tabular-nums; min-height: 1.4em; margin: 4px 0; font-size: .9rem; }
+#cv { touch-action: pan-y; margin: 6px 0; }
+#cv .ln { fill: none; stroke-width: 2; }
+#cv .ln.up { stroke: var(--up); } #cv .ln.dn { stroke: var(--dn); }
+#cv .area { stroke: none; opacity: .14; }
+#cv .area.up { fill: var(--up); } #cv .area.dn { fill: var(--dn); }
+#cv line { stroke: var(--muted); stroke-dasharray: 3 3; }
+#cv circle { fill: var(--text); }

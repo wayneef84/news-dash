@@ -24,6 +24,8 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: node scripts/refresh.mjs
+      - name: Fetch quotes
+        run: node scripts/quotes.mjs
       - name: Commit data
         run: |
           git config user.name "news-dash bot"
