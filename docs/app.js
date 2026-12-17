@@ -63,6 +63,18 @@
     if (any && !S.doc.model) S.doc.model = store('nd_model') || 'gemini';
   }
   var GBASE = 'https://generativelanguage.googleapis.com/v1beta/';
+  function gfetch(url, init) {
+    var tries = 0, delays = [2000, 5000, 10000, 20000];
+    function go() {
+      return fetch(url, init).then(function (r) {
+        if ([429, 500, 502, 503, 504].indexOf(r.status) === -1 || tries >= delays.length) return r;
+        var wait = delays[tries++], el = $('progtxt');
+        if (el) { $('prog').hidden = false; el.textContent = 'Gemini is busy, retrying (' + tries + '/' + delays.length + ')\u2026'; }
+        return new Promise(function (res) { setTimeout(res, wait); }).then(go);
+      });
+    }
+    return go();
+  }
   function pickModel(key) {
     var cached = store('nd_model'); if (cached) return Promise.resolve(cached);
     return fetch(GBASE + 'models?pageSize=200', { headers: { 'x-goog-api-key': key } }).then(function (r) {
@@ -106,12 +118,12 @@
       JSON.stringify(known.slice(0, 80)) + '\nSentiment is the tone of the underlying event, not the outlet\'s opinion.\n\nHEADLINES:\n' +
       todo.map(function (i, n) { return n + '. [' + i.source + '] ' + i.title; }).join('\n');
     pickModel(key).then(function (model) {
-      return fetch(GBASE + 'models/' + model + ':generateContent', {
+      return gfetch(GBASE + 'models/' + model + ':generateContent', {
         method: 'POST', headers: { 'x-goog-api-key': key, 'content-type': 'application/json' },
         body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json', temperature: 0.2 } })
       });
     }).then(function (r) {
-      if (!r.ok) { if (r.status === 404) store('nd_model', null); throw new Error('Gemini ' + r.status); }
+      if (!r.ok) { if (r.status === 404) store('nd_model', null); throw new Error('Gemini ' + r.status + ([429, 503].indexOf(r.status) !== -1 ? ' (busy, will retry)' : '')); }
       return r.json();
     }).then(function (b) {
       var text = ((b.candidates && b.candidates[0] && b.candidates[0].content.parts) || []).map(function (p) { return p.text || ''; }).join('');
@@ -129,6 +141,7 @@
       else setTimeout(function () { progress(0, 0); }, 1500);
     }).catch(function (e) {
       tagging = false; progress(0, 0); S.status = 'AI tagging failed: ' + e.message; header();
+      if (/will retry/.test(e.message)) setTimeout(function () { tagLocally(0); }, 120000);
     });
   }
 

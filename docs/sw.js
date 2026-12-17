@@ -1,5 +1,5 @@
 // Shell is cache-first, data is network-first so news stays fresh but still opens offline.
-var SHELL = 'shell-v7';
+var SHELL = 'shell-v8';
 var FILES = ['./', 'index.html', 'style.css', 'app.js', 'stocks.html', 'stocks.js', 'stocks.css', 'manifest.webmanifest', 'icon.svg'];
 
 self.addEventListener('install', function (e) {

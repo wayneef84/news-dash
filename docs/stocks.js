@@ -38,6 +38,18 @@
 
   // ---------- gemini (same key and model cache as the news page) ----------
   var GBASE = 'https://generativelanguage.googleapis.com/v1beta/';
+  function gfetch(url, init) {
+    var tries = 0, delays = [2000, 5000, 10000, 20000];
+    function go() {
+      return fetch(url, init).then(function (r) {
+        if ([429, 500, 502, 503, 504].indexOf(r.status) === -1 || tries >= delays.length) return r;
+        var wait = delays[tries++], el = $('progtxt');
+        if (el) { $('prog').hidden = false; el.textContent = 'Gemini is busy, retrying (' + tries + '/' + delays.length + ')\u2026'; }
+        return new Promise(function (res) { setTimeout(res, wait); }).then(go);
+      });
+    }
+    return go();
+  }
   function pickModel(key) {
     var cached = store('nd_model'); if (cached) return Promise.resolve(cached);
     return fetch(GBASE + 'models?pageSize=200', { headers: { 'x-goog-api-key': key } }).then(function (r) {
@@ -85,11 +97,11 @@
       'MARKET (index ETFs): ' + idx.join('; ') + '\n\nUNIVERSE (symbol | name | sector | price | returns):\n' + rows.join('\n') +
       '\n\nRECENT HEADLINES:\n' + headlines().map(function (t) { return '- ' + t; }).join('\n');
     pickModel(key).then(function (model) {
-      return fetch(GBASE + 'models/' + model + ':generateContent', {
+      return gfetch(GBASE + 'models/' + model + ':generateContent', {
         method: 'POST', headers: { 'x-goog-api-key': key, 'content-type': 'application/json' },
         body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json', temperature: 0.4 } })
       }).then(function (r) {
-        if (!r.ok) { if (r.status === 404) store('nd_model', null); throw new Error('Gemini ' + r.status); }
+        if (!r.ok) { if (r.status === 404) store('nd_model', null); throw new Error('Gemini ' + r.status + ([429, 503].indexOf(r.status) !== -1 ? ' (busy, will retry)' : '')); }
         return r.json();
       }).then(function (b) { return { b: b, model: model }; });
     }).then(function (x) {
