@@ -64,30 +64,68 @@
   }
   var GBASE = 'https://generativelanguage.googleapis.com/v1beta/';
   function gfetch(url, init) {
-    var tries = 0, delays = [2000, 5000, 10000, 20000];
+    var tries = 0, delays = [2000, 5000];
     function go() {
       return fetch(url, init).then(function (r) {
-        if ([429, 500, 502, 503, 504].indexOf(r.status) === -1 || tries >= delays.length) return r;
+        if ([500, 502, 503, 504].indexOf(r.status) === -1 || tries >= delays.length) return r;
         var wait = delays[tries++], el = $('progtxt');
-        if (el) { $('prog').hidden = false; el.textContent = 'Gemini is busy, retrying (' + tries + '/' + delays.length + ')\u2026'; }
+        if (el) { $('prog').hidden = false; el.textContent = 'Google is overloaded, retrying (' + tries + '/' + delays.length + ')\u2026'; }
         return new Promise(function (res) { setTimeout(res, wait); }).then(go);
       });
     }
     return go();
   }
-  function pickModel(key) {
-    var cached = store('nd_model'); if (cached) return Promise.resolve(cached);
+  // Free-tier limits are counted per model, so keep a short list and fall back down it.
+  function modelList(key) {
+    var cached = null; try { cached = JSON.parse(store('nd_models') || 'null'); } catch (e) {}
+    if (cached && cached.length) return Promise.resolve(cached);
     return fetch(GBASE + 'models?pageSize=200', { headers: { 'x-goog-api-key': key } }).then(function (r) {
-      if (!r.ok) throw new Error('key rejected (' + r.status + ')');
+      if (!r.ok) throw new Error('Key rejected (' + r.status + '). Check it at aistudio.google.com/apikey');
       return r.json();
     }).then(function (b) {
-      var names = (b.models || []).filter(function (m) {
-        return (m.supportedGenerationMethods || []).indexOf('generateContent') !== -1 && /flash-lite/i.test(m.name) && !/preview|exp|image|tts|live/i.test(m.name);
-      }).map(function (m) { return m.name.replace(/^models\//, ''); });
       var ver = function (n) { return parseFloat((n.match(/(\d+(?:\.\d+)?)/) || [0, 0])[1]); };
-      names.sort(function (a, b) { return ver(b) - ver(a); });
-      if (!names.length) throw new Error('no Flash-Lite model for this key');
-      store('nd_model', names[0]); return names[0];
+      var ok = (b.models || []).filter(function (m) {
+        return (m.supportedGenerationMethods || []).indexOf('generateContent') !== -1 && /flash/i.test(m.name) &&
+          !/preview|exp|image|tts|live|thinking|robotics|embedding|gemma|audio/i.test(m.name);
+      }).map(function (m) { return m.name.replace(/^models\//, ''); });
+      var byVer = function (a, c) { return ver(c) - ver(a); };
+      var list = ok.filter(function (n) { return /lite/i.test(n); }).sort(byVer).concat(ok.filter(function (n) { return !/lite/i.test(n); }).sort(byVer)).slice(0, 5);
+      if (!list.length) throw new Error('No Gemini Flash model is available to this key');
+      store('nd_models', JSON.stringify(list)); return list;
+    });
+  }
+  function errMsg(r, model) {
+    return r.text().then(function (t) { var m = t; try { m = JSON.parse(t).error.message; } catch (e) {} return m; }, function () { return ''; }).then(function (m) {
+      return 'Gemini ' + r.status + ' on ' + model + (r.status === 429 ? ' (free limit reached)' : r.status >= 500 ? ' (Google overloaded)' : '') + ': ' + String(m).replace(/\s+/g, ' ').slice(0, 110);
+    });
+  }
+  function gemini(key, prompt, temp) {
+    return modelList(key).then(function (list) {
+      var good = store('nd_model'), i = 0, last = '';
+      if (good && list.indexOf(good) > 0) list = [good].concat(list.filter(function (m) { return m !== good; }));
+      function next() {
+        if (i >= list.length) throw new Error(last || 'Gemini unavailable');
+        var model = list[i++];
+        return gfetch(GBASE + 'models/' + model + ':generateContent', {
+          method: 'POST', headers: { 'x-goog-api-key': key, 'content-type': 'application/json' },
+          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json', temperature: temp } })
+        }).then(function (r) {
+          if (r.ok) {
+            return r.json().then(function (b) {
+              store('nd_model', model);
+              var parts = (b.candidates && b.candidates[0] && b.candidates[0].content && b.candidates[0].content.parts) || [];
+              return { text: parts.map(function (p) { return p.text || ''; }).join(''), model: model };
+            });
+          }
+          return errMsg(r, model).then(function (m) {
+            last = m;
+            if ([429, 500, 502, 503, 504].indexOf(r.status) !== -1) return next();
+            if (r.status === 404) store('nd_models', null);
+            throw new Error(m);
+          });
+        });
+      }
+      return next();
     });
   }
   function slug(s) { return typeof s === 'string' ? (s.toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || null) : null; }
@@ -102,7 +140,7 @@
   function untagged() { return base().filter(function (i) { return !i.tagged; }); }
   function tagLocally(pass) {
     var key = store('nd_key');
-    if (!key || tagging || !S.doc) return;
+    if (!key || tagging || !S.doc || Date.now() < (S.coolUntil || 0)) return;
     var todo = untagged().slice(0, 100);
     if (!todo.length) { progress(0, 0); return; }
     if (pass === 0 || !S.tagTotal) S.tagTotal = untagged().length;
@@ -117,16 +155,8 @@
       'Headlines about the same event from different outlets MUST get the identical story slug. Reuse a slug from this list when the event matches: ' +
       JSON.stringify(known.slice(0, 80)) + '\nSentiment is the tone of the underlying event, not the outlet\'s opinion.\n\nHEADLINES:\n' +
       todo.map(function (i, n) { return n + '. [' + i.source + '] ' + i.title; }).join('\n');
-    pickModel(key).then(function (model) {
-      return gfetch(GBASE + 'models/' + model + ':generateContent', {
-        method: 'POST', headers: { 'x-goog-api-key': key, 'content-type': 'application/json' },
-        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json', temperature: 0.2 } })
-      });
-    }).then(function (r) {
-      if (!r.ok) { if (r.status === 404) store('nd_model', null); throw new Error('Gemini ' + r.status + ([429, 503].indexOf(r.status) !== -1 ? ' (busy, will retry)' : '')); }
-      return r.json();
-    }).then(function (b) {
-      var text = ((b.candidates && b.candidates[0] && b.candidates[0].content.parts) || []).map(function (p) { return p.text || ''; }).join('');
+    gemini(key, prompt, 0.2).then(function (g) {
+      var text = g.text;
       var arr = JSON.parse(text.slice(text.indexOf('['), text.lastIndexOf(']') + 1)), t = localTags();
       arr.forEach(function (x) {
         var item = todo[x.i]; if (!item || topics.indexOf(x.topic) === -1) return;
@@ -141,7 +171,8 @@
       else setTimeout(function () { progress(0, 0); }, 1500);
     }).catch(function (e) {
       tagging = false; progress(0, 0); S.status = 'AI tagging failed: ' + e.message; header();
-      if (/will retry/.test(e.message)) setTimeout(function () { tagLocally(0); }, 120000);
+      S.coolUntil = Date.now() + (/Gemini 429/.test(e.message) ? 3600000 : 300000);
+      if (/Gemini 5\d\d/.test(e.message)) setTimeout(function () { tagLocally(0); }, 300000);
     });
   }
 
@@ -183,17 +214,8 @@
         return n + '. [' + i.source + '|' + i.lean + '] ' + i.title + (i.snippet ? ' \u2014 ' + snip(i.snippet).slice(0, 160) : '');
       }).join('\n');
     briefBusy = true; S.briefError = ''; indet('Writing your briefing\u2026'); render();
-    pickModel(key).then(function (model) {
-      return gfetch(GBASE + 'models/' + model + ':generateContent', {
-        method: 'POST', headers: { 'x-goog-api-key': key, 'content-type': 'application/json' },
-        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json', temperature: 0.3 } })
-      }).then(function (r) {
-        if (!r.ok) { if (r.status === 404) store('nd_model', null); throw new Error('Gemini ' + r.status + ([429, 503].indexOf(r.status) !== -1 ? ' (busy, try again in a minute)' : '')); }
-        return r.json();
-      }).then(function (b) { return { b: b, model: model }; });
-    }).then(function (x) {
-      var parts = (x.b.candidates && x.b.candidates[0] && x.b.candidates[0].content.parts) || [];
-      var text = parts.map(function (p) { return p.text || ''; }).join('');
+    gemini(key, prompt, 0.3).then(function (x) {
+      var text = x.text;
       var o = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1));
       if (!o || !Array.isArray(o.sections) || !o.sections.length) throw new Error('empty briefing');
       var str = function (v, n) { return String(v == null ? '' : v).slice(0, n); };
@@ -471,11 +493,11 @@
   $('keysave').addEventListener('click', function () {
     var k = $('keybox').value.trim();
     if (!k) return;
-    store('nd_key', k); store('nd_model', null);
+    store('nd_key', k); store('nd_model', null); store('nd_models', null); S.coolUntil = 0;
     $('settings').hidden = true; tagLocally(0);
   });
   $('keyclear').addEventListener('click', function () {
-    store('nd_key', null); store('nd_model', null); store('nd_tags', null);
+    store('nd_key', null); store('nd_model', null); store('nd_models', null); store('nd_tags', null);
     S.status = ''; progress(0, 0); $('settings').hidden = true; load();
   });
   $('prefs').addEventListener('click', function (e) {

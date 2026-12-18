@@ -39,30 +39,68 @@
   // ---------- gemini (same key and model cache as the news page) ----------
   var GBASE = 'https://generativelanguage.googleapis.com/v1beta/';
   function gfetch(url, init) {
-    var tries = 0, delays = [2000, 5000, 10000, 20000];
+    var tries = 0, delays = [2000, 5000];
     function go() {
       return fetch(url, init).then(function (r) {
-        if ([429, 500, 502, 503, 504].indexOf(r.status) === -1 || tries >= delays.length) return r;
+        if ([500, 502, 503, 504].indexOf(r.status) === -1 || tries >= delays.length) return r;
         var wait = delays[tries++], el = $('progtxt');
-        if (el) { $('prog').hidden = false; el.textContent = 'Gemini is busy, retrying (' + tries + '/' + delays.length + ')\u2026'; }
+        if (el) { $('prog').hidden = false; el.textContent = 'Google is overloaded, retrying (' + tries + '/' + delays.length + ')\u2026'; }
         return new Promise(function (res) { setTimeout(res, wait); }).then(go);
       });
     }
     return go();
   }
-  function pickModel(key) {
-    var cached = store('nd_model'); if (cached) return Promise.resolve(cached);
+  // Free-tier limits are counted per model, so keep a short list and fall back down it.
+  function modelList(key) {
+    var cached = null; try { cached = JSON.parse(store('nd_models') || 'null'); } catch (e) {}
+    if (cached && cached.length) return Promise.resolve(cached);
     return fetch(GBASE + 'models?pageSize=200', { headers: { 'x-goog-api-key': key } }).then(function (r) {
-      if (!r.ok) throw new Error('key rejected (' + r.status + ')');
+      if (!r.ok) throw new Error('Key rejected (' + r.status + '). Check it at aistudio.google.com/apikey');
       return r.json();
     }).then(function (b) {
-      var names = (b.models || []).filter(function (m) {
-        return (m.supportedGenerationMethods || []).indexOf('generateContent') !== -1 && /flash-lite/i.test(m.name) && !/preview|exp|image|tts|live/i.test(m.name);
-      }).map(function (m) { return m.name.replace(/^models\//, ''); });
       var ver = function (n) { return parseFloat((n.match(/(\d+(?:\.\d+)?)/) || [0, 0])[1]); };
-      names.sort(function (a, b) { return ver(b) - ver(a); });
-      if (!names.length) throw new Error('no Flash-Lite model for this key');
-      store('nd_model', names[0]); return names[0];
+      var ok = (b.models || []).filter(function (m) {
+        return (m.supportedGenerationMethods || []).indexOf('generateContent') !== -1 && /flash/i.test(m.name) &&
+          !/preview|exp|image|tts|live|thinking|robotics|embedding|gemma|audio/i.test(m.name);
+      }).map(function (m) { return m.name.replace(/^models\//, ''); });
+      var byVer = function (a, c) { return ver(c) - ver(a); };
+      var list = ok.filter(function (n) { return /lite/i.test(n); }).sort(byVer).concat(ok.filter(function (n) { return !/lite/i.test(n); }).sort(byVer)).slice(0, 5);
+      if (!list.length) throw new Error('No Gemini Flash model is available to this key');
+      store('nd_models', JSON.stringify(list)); return list;
+    });
+  }
+  function errMsg(r, model) {
+    return r.text().then(function (t) { var m = t; try { m = JSON.parse(t).error.message; } catch (e) {} return m; }, function () { return ''; }).then(function (m) {
+      return 'Gemini ' + r.status + ' on ' + model + (r.status === 429 ? ' (free limit reached)' : r.status >= 500 ? ' (Google overloaded)' : '') + ': ' + String(m).replace(/\s+/g, ' ').slice(0, 110);
+    });
+  }
+  function gemini(key, prompt, temp) {
+    return modelList(key).then(function (list) {
+      var good = store('nd_model'), i = 0, last = '';
+      if (good && list.indexOf(good) > 0) list = [good].concat(list.filter(function (m) { return m !== good; }));
+      function next() {
+        if (i >= list.length) throw new Error(last || 'Gemini unavailable');
+        var model = list[i++];
+        return gfetch(GBASE + 'models/' + model + ':generateContent', {
+          method: 'POST', headers: { 'x-goog-api-key': key, 'content-type': 'application/json' },
+          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json', temperature: temp } })
+        }).then(function (r) {
+          if (r.ok) {
+            return r.json().then(function (b) {
+              store('nd_model', model);
+              var parts = (b.candidates && b.candidates[0] && b.candidates[0].content && b.candidates[0].content.parts) || [];
+              return { text: parts.map(function (p) { return p.text || ''; }).join(''), model: model };
+            });
+          }
+          return errMsg(r, model).then(function (m) {
+            last = m;
+            if ([429, 500, 502, 503, 504].indexOf(r.status) !== -1) return next();
+            if (r.status === 404) store('nd_models', null);
+            throw new Error(m);
+          });
+        });
+      }
+      return next();
     });
   }
   function dayKey() { return 'nd_picks_' + new Date().toISOString().slice(0, 10); }
@@ -96,17 +134,8 @@
       '"risk":string under 140 chars,"confidence":"low" or "medium" or "high","horizon":"days" or "weeks" or "months"}.\n\n' +
       'MARKET (index ETFs): ' + idx.join('; ') + '\n\nUNIVERSE (symbol | name | sector | price | returns):\n' + rows.join('\n') +
       '\n\nRECENT HEADLINES:\n' + headlines().map(function (t) { return '- ' + t; }).join('\n');
-    pickModel(key).then(function (model) {
-      return gfetch(GBASE + 'models/' + model + ':generateContent', {
-        method: 'POST', headers: { 'x-goog-api-key': key, 'content-type': 'application/json' },
-        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json', temperature: 0.4 } })
-      }).then(function (r) {
-        if (!r.ok) { if (r.status === 404) store('nd_model', null); throw new Error('Gemini ' + r.status + ([429, 503].indexOf(r.status) !== -1 ? ' (busy, will retry)' : '')); }
-        return r.json();
-      }).then(function (b) { return { b: b, model: model }; });
-    }).then(function (x) {
-      var parts = (x.b.candidates && x.b.candidates[0] && x.b.candidates[0].content.parts) || [];
-      var text = parts.map(function (p) { return p.text || ''; }).join('');
+    gemini(key, prompt, 0.4).then(function (x) {
+      var text = x.text;
       var arr = JSON.parse(text.slice(text.indexOf('['), text.lastIndexOf(']') + 1)), seen = {}, list = [];
       arr.forEach(function (p) {
         var st = p && stat(String(p.symbol).toUpperCase());
