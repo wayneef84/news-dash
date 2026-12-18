@@ -195,10 +195,15 @@
     return h + '</div>';
   }
   function renderFilters() {
-    if (S.view !== 'movers') { $('filters').innerHTML = ''; return; }
+    var on = S.view === 'movers';
+    $('fbtn').hidden = !on; $('fbtn').classList.toggle('on', on && !!S.sector);
+    $('filters').innerHTML = on && S.sector ? '<button class="fchip" data-clear="1">' + esc(S.sector) + ' \u2715</button>' : '';
+    $('filters').hidden = !$('filters').innerHTML;
+  }
+  function renderFMenu() {
     var secs = [], seen = {};
     S.stats.forEach(function (x) { if (!seen[x.sec]) { seen[x.sec] = 1; secs.push(x.sec); } });
-    $('filters').innerHTML = '<button data-sector="" class="' + (!S.sector ? 'on' : '') + '">All</button>' + secs.map(function (s) {
+    $('fmenu').innerHTML = '<button data-sector="" class="' + (!S.sector ? 'on' : '') + '">All</button>' + secs.map(function (s) {
       return '<button data-sector="' + esc(s) + '" class="' + (S.sector === s ? 'on' : '') + '">' + esc(s) + '</button>';
     }).join('');
   }
@@ -206,7 +211,7 @@
     if (!S.q) return;
     renderFilters();
     $('main').innerHTML = S.view === 'picks' ? renderPicks() : renderMovers();
-    Array.prototype.forEach.call(document.querySelectorAll('#tabs button'), function (b) { b.classList.toggle('on', b.getAttribute('data-view') === S.view); });
+    Array.prototype.forEach.call(document.querySelectorAll('#tabs button[data-view]'), function (b) { b.classList.toggle('on', b.getAttribute('data-view') === S.view); });
   }
 
   // ---------- interactive chart ----------
@@ -246,7 +251,12 @@
 
   // ---------- events ----------
   $('tabs').addEventListener('click', function (e) { var v = e.target.getAttribute('data-view'); if (v) { S.view = v; render(); window.scrollTo(0, 0); } });
-  $('filters').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b && b.hasAttribute('data-sector')) { S.sector = b.getAttribute('data-sector') || null; render(); } });
+  $('filters').addEventListener('click', function (e) { if (e.target.closest('[data-clear]')) { S.sector = null; render(); } });
+  $('fbtn').addEventListener('click', function () { renderFMenu(); $('filtersheet').hidden = false; });
+  $('fmenu').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { S.sector = b.getAttribute('data-sector') || null; render(); renderFMenu(); } });
+  $('fclear').addEventListener('click', function () { S.sector = null; render(); renderFMenu(); });
+  $('fclose').addEventListener('click', function () { $('filtersheet').hidden = true; });
+  $('filtersheet').addEventListener('click', function (e) { if (e.target === $('filtersheet')) $('filtersheet').hidden = true; });
   $('main').addEventListener('click', function (e) {
     var sb = e.target.closest('[data-sort]');
     if (sb) { var k = sb.getAttribute('data-sort'); if (S.sort === k) S.dir = -S.dir; else { S.sort = k; S.dir = k === 's' ? 1 : -1; } render(); return; }

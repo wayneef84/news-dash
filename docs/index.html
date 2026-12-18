@@ -25,6 +25,7 @@
     <button data-view="latest">Latest</button>
     <button data-view="brief">Brief</button>
     <button data-view="charts">Charts</button>
+    <button id="fbtn" aria-label="Filter" hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></svg></button>
   </nav>
   <div id="prog" hidden><div class="track"><i id="progfill"></i></div><span id="progtxt" class="muted"></span></div>
   <div id="filters"></div>
@@ -41,6 +42,13 @@
     <div id="prefs"></div>
     <a class="btn" href="https://github.com/wayneef84/news-dash/edit/main/feeds.json" target="_blank" rel="noopener noreferrer">Add or change feeds (feeds.json)</a>
     <button id="closeset" class="close">Close</button>
+  </div>
+</div>
+<div id="filtersheet" class="modal" hidden>
+  <div class="sheet" role="dialog" aria-label="Filter">
+    <h2>Filter</h2>
+    <div id="fmenu"></div>
+    <div class="two"><button id="fclear">Clear all</button><button id="fclose">Done</button></div>
   </div>
 </div>
 <div id="tip" role="tooltip" hidden></div>

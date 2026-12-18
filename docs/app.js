@@ -294,23 +294,30 @@
     });
   }
 
-  // ---------- filters ----------
+  // ---------- filters: an icon opens a menu, the header only shows what is applied ----------
   function renderFilters() {
-    if (S.view === 'brief') { $('filters').innerHTML = ''; return; }
-    var h = '', k;
-    var show = S.view !== 'charts';
-    if (show) {
-      h += '<button data-lean="" class="' + (!S.lean ? 'on' : '') + '">All</button>';
-      for (k in LEAN) h += '<button data-lean="' + k + '" class="' + (S.lean === k ? 'on' : '') + '">' + LEAN[k] + '</button>';
-      h += '<span class="sep"></span>';
+    var f = $('fbtn'), h = '', on = S.view !== 'brief';
+    f.hidden = !on;
+    if (on) {
+      if (S.lean && S.view !== 'charts') h += '<button class="fchip" data-clear="lean">' + LEAN[S.lean] + ' \u2715</button>';
+      if (S.topic) h += '<button class="fchip" data-clear="topic">' + esc(S.topic) + ' \u2715</button>';
     }
-    h += '<button data-topic="" class="' + (!S.topic ? 'on' : '') + '">All topics</button>';
-    var counts = {};
+    f.classList.toggle('on', on && !!((S.lean && S.view !== 'charts') || S.topic));
+    $('filters').innerHTML = h; $('filters').hidden = !h;
+  }
+  function renderFMenu() {
+    var h = '', k, counts = {};
+    if (S.view !== 'charts') {
+      h += '<h3>Lean</h3><div class="seg"><button data-lean="" class="' + (!S.lean ? 'on' : '') + '">All</button>';
+      for (k in LEAN) h += '<button data-lean="' + k + '" class="' + (S.lean === k ? 'on' : '') + '">' + LEAN[k] + '</button>';
+      h += '</div>';
+    }
     base().forEach(function (i) { counts[i.topic] = (counts[i.topic] || 0) + 1; });
+    h += '<h3>Topic</h3><div class="wrap"><button data-topic="" class="' + (!S.topic ? 'on' : '') + '">All</button>';
     S.doc.topics.filter(function (t) { return counts[t]; }).sort(function (a, b) { return counts[b] - counts[a]; }).forEach(function (t) {
       h += '<button data-topic="' + t + '" class="' + (S.topic === t ? 'on' : '') + '">' + t + ' ' + counts[t] + '</button>';
     });
-    $('filters').innerHTML = h;
+    $('fmenu').innerHTML = h + '</div>';
   }
 
   // ---------- stories / latest ----------
@@ -436,7 +443,7 @@
     renderFilters();
     var h = S.view === 'stories' ? renderStories() : S.view === 'latest' ? renderLatest() : S.view === 'brief' ? renderBrief() : chartVolume() + chartTopics() + chartTone();
     $('main').innerHTML = h;
-    Array.prototype.forEach.call(document.querySelectorAll('#tabs button'), function (b) { b.classList.toggle('on', b.getAttribute('data-view') === S.view); });
+    Array.prototype.forEach.call(document.querySelectorAll('#tabs button[data-view]'), function (b) { b.classList.toggle('on', b.getAttribute('data-view') === S.view); });
   }
 
   $('tabs').addEventListener('click', function (e) {
@@ -444,10 +451,20 @@
   });
   $('filters').addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b) return;
-    if (b.hasAttribute('data-lean')) S.lean = b.getAttribute('data-lean') || null;
-    if (b.hasAttribute('data-topic')) S.topic = b.getAttribute('data-topic') || null;
+    var c = b.getAttribute('data-clear');
+    if (c === 'lean') S.lean = null; else if (c === 'topic') S.topic = null;
     render();
   });
+  $('fbtn').addEventListener('click', function () { renderFMenu(); $('filtersheet').hidden = false; });
+  $('fmenu').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    if (b.hasAttribute('data-lean')) S.lean = b.getAttribute('data-lean') || null;
+    if (b.hasAttribute('data-topic')) S.topic = b.getAttribute('data-topic') || null;
+    render(); renderFMenu();
+  });
+  $('fclear').addEventListener('click', function () { S.lean = null; S.topic = null; render(); renderFMenu(); });
+  $('fclose').addEventListener('click', function () { $('filtersheet').hidden = true; });
+  $('filtersheet').addEventListener('click', function (e) { if (e.target === $('filtersheet')) $('filtersheet').hidden = true; });
   $('main').addEventListener('click', function (e) {
     var t = e.target.getAttribute && e.target.getAttribute('data-topic');
     if (t) { S.topic = t; S.view = 'stories'; render(); window.scrollTo(0, 0); }

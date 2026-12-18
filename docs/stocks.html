@@ -21,6 +21,7 @@
   <nav id="tabs" role="tablist">
     <button data-view="picks" class="on">AI picks</button>
     <button data-view="movers">Movers</button>
+    <button id="fbtn" aria-label="Filter by sector" hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></svg></button>
   </nav>
   <div id="prog" hidden><div class="track ind"><i id="progfill"></i></div><span id="progtxt" class="muted"></span></div>
   <div id="filters"></div>
@@ -28,6 +29,13 @@
 <main id="main" aria-live="polite"><p class="muted pad">Loading&hellip;</p></main>
 <p class="foot muted">AI ideas from recent price moves and news headlines. Not financial advice. The model can be wrong and does not know your goals. Prices come from Yahoo Finance and can be delayed.</p>
 
+<div id="filtersheet" class="modal" hidden>
+  <div class="sheet" role="dialog" aria-label="Filter">
+    <h2>Sector</h2>
+    <div id="fmenu" class="wrap"></div>
+    <div class="two"><button id="fclear">Clear</button><button id="fclose">Done</button></div>
+  </div>
+</div>
 <div id="chartsheet" class="modal" hidden>
   <div class="sheet" role="dialog" aria-label="Price chart">
     <div id="chartbody"></div>
