@@ -6,6 +6,14 @@
   var Gem = {};
   var ac = null;
   Gem.abort = function () { if (ac) ac.abort(); };
+  // Rough daily counter of requests sent to Google, so background tagging can stop before it eats the free limit.
+  function dayKey() { var d = new Date(); return 'nd_calls_' + d.getFullYear() + (d.getMonth() + 1) + d.getDate(); }
+  Gem.calls = function () { return parseInt(store(dayKey()) || '0', 10) || 0; };
+  function countCall() {
+    var k = dayKey(), n = Gem.calls() + 1;
+    for (var i = localStorage.length - 1; i >= 0; i--) { var x = localStorage.key(i); if (x && x.indexOf('nd_calls_') === 0 && x !== k) localStorage.removeItem(x); }
+    store(k, String(n));
+  }
 
   function store(k, v) {
     try {
@@ -64,6 +72,7 @@
       function next() {
         if (i >= list.length) throw new Error(last || 'Gemini unavailable');
         var model = list[i++];
+        countCall();
         Gem.ui.stageText((i > 1 ? 'Switching to ' : 'Asking ') + model);
         return gfetch(GBASE + 'models/' + model + ':generateContent', {
           method: 'POST', headers: { 'x-goog-api-key': key, 'content-type': 'application/json' }, signal: mine.signal,

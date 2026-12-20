@@ -10,8 +10,8 @@ const GEMINI_KEY = process.env.GEMINI_API_KEY;
 const ANTHROPIC_KEY = process.env.ANTHROPIC_API_KEY;
 const KEY = GEMINI_KEY || ANTHROPIC_KEY;
 let MODEL = process.env.NEWS_MODEL || (GEMINI_KEY ? '' : 'claude-haiku-5-5');
-const KEEP_HOURS = 72;
-const PER_FEED = 25;
+const KEEP_HOURS = 48;
+const PER_FEED = 20;
 const CHUNK = 100;
 const TOPICS = ['politics', 'world', 'economy', 'business', 'tech', 'science', 'health', 'climate', 'crime', 'sports', 'culture', 'other'];
 

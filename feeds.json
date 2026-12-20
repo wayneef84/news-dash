@@ -16,13 +16,6 @@
       "paywall": "no"
     },
     {
-      "id": "salon",
-      "name": "Salon",
-      "lean": "left",
-      "url": "https://www.salon.com/feed/",
-      "paywall": "no"
-    },
-    {
       "id": "nyt",
       "name": "New York Times",
       "lean": "left",
@@ -125,6 +118,167 @@
       "name": "Daily Caller",
       "lean": "right",
       "url": "https://dailycaller.com/feed/",
+      "paywall": "no"
+    },
+    {
+      "id": "dw",
+      "name": "DW News",
+      "lean": "center",
+      "url": "https://rss.dw.com/rdf/rss-en-all",
+      "paywall": "no"
+    },
+    {
+      "id": "france24",
+      "name": "France 24",
+      "lean": "center",
+      "url": "https://www.france24.com/en/rss",
+      "paywall": "no"
+    },
+    {
+      "id": "skynews",
+      "name": "Sky News",
+      "lean": "center",
+      "url": "https://feeds.skynews.com/feeds/rss/home.xml",
+      "paywall": "no"
+    },
+    {
+      "id": "axios",
+      "name": "Axios",
+      "lean": "center",
+      "url": "https://api.axios.com/feed/",
+      "paywall": "no"
+    },
+    {
+      "id": "politico",
+      "name": "Politico",
+      "lean": "center",
+      "url": "https://rss.politico.com/politics-news.xml",
+      "paywall": "no"
+    },
+    {
+      "id": "wsj",
+      "name": "Wall Street Journal",
+      "lean": "center",
+      "url": "https://feeds.content.dowjones.io/public/rss/RSSWorldNews",
+      "paywall": "yes"
+    },
+    {
+      "id": "cnbc",
+      "name": "CNBC",
+      "lean": "center",
+      "url": "https://www.cnbc.com/id/100003114/device/rss/rss.html",
+      "paywall": "no"
+    },
+    {
+      "id": "marketwatch",
+      "name": "MarketWatch",
+      "lean": "center",
+      "url": "https://feeds.content.dowjones.io/public/rss/mw_topstories",
+      "paywall": "metered"
+    },
+    {
+      "id": "arstechnica",
+      "name": "Ars Technica",
+      "lean": "center",
+      "url": "http://feeds.arstechnica.com/arstechnica/index",
+      "paywall": "no"
+    },
+    {
+      "id": "verge",
+      "name": "The Verge",
+      "lean": "center",
+      "url": "https://www.theverge.com/rss/index.xml",
+      "paywall": "no"
+    },
+    {
+      "id": "techcrunch",
+      "name": "TechCrunch",
+      "lean": "center",
+      "url": "https://techcrunch.com/feed/",
+      "paywall": "no"
+    },
+    {
+      "id": "nasa",
+      "name": "NASA",
+      "lean": "center",
+      "url": "https://www.nasa.gov/feed/",
+      "paywall": "no"
+    },
+    {
+      "id": "sciencedaily",
+      "name": "ScienceDaily",
+      "lean": "center",
+      "url": "https://www.sciencedaily.com/rss/top.xml",
+      "paywall": "no"
+    },
+    {
+      "id": "nbc",
+      "name": "NBC News",
+      "lean": "left",
+      "url": "https://feeds.nbcnews.com/nbcnews/public/news",
+      "paywall": "no"
+    },
+    {
+      "id": "abc",
+      "name": "ABC News",
+      "lean": "left",
+      "url": "https://abcnews.go.com/abcnews/topstories",
+      "paywall": "no"
+    },
+    {
+      "id": "slate",
+      "name": "Slate",
+      "lean": "left",
+      "url": "https://slate.com/feeds/all.rss",
+      "paywall": "metered"
+    },
+    {
+      "id": "atlantic",
+      "name": "The Atlantic",
+      "lean": "left",
+      "url": "https://www.theatlantic.com/feed/all/",
+      "paywall": "metered"
+    },
+    {
+      "id": "nation",
+      "name": "The Nation",
+      "lean": "left",
+      "url": "https://www.thenation.com/feed/?post_type=article",
+      "paywall": "metered"
+    },
+    {
+      "id": "intercept",
+      "name": "The Intercept",
+      "lean": "left",
+      "url": "https://theintercept.com/feed/?rss",
+      "paywall": "no"
+    },
+    {
+      "id": "freebeacon",
+      "name": "Washington Free Beacon",
+      "lean": "right",
+      "url": "https://freebeacon.com/feed/",
+      "paywall": "no"
+    },
+    {
+      "id": "federalist",
+      "name": "The Federalist",
+      "lean": "right",
+      "url": "https://thefederalist.com/feed/",
+      "paywall": "no"
+    },
+    {
+      "id": "breitbart",
+      "name": "Breitbart",
+      "lean": "right",
+      "url": "https://feeds.feedburner.com/breitbart",
+      "paywall": "no"
+    },
+    {
+      "id": "reason",
+      "name": "Reason",
+      "lean": "right",
+      "url": "https://reason.com/feed/",
       "paywall": "no"
     }
   ]

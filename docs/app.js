@@ -70,7 +70,7 @@
     if (Gem.ui.running()) Gem.ui.set(done, total, batch); else Gem.ui.start('AI tagging', { total: total, done: done, batch: batch });
   }
   // Tag only the last 24h, newest first, in big batches, so the free daily limit lasts.
-  var TAG_BATCH = 150, TAG_CAP = 450, TAG_HOURS = 24;
+  var TAG_BATCH = 150, TAG_CAP = 450, TAG_HOURS = 24, TAG_DAILY_CALLS = 24;
   function untagged() {
     var cut = Date.now() - TAG_HOURS * 3600000;
     return base().filter(function (i) { return !i.tagged && Date.parse(i.published) >= cut; });
@@ -78,6 +78,7 @@
   function tagLocally(pass) {
     var key = store('nd_key');
     if (!key || tagging || !S.doc || Date.now() < (S.coolUntil || 0)) return;
+    if (Gem.calls() >= TAG_DAILY_CALLS && !S.forceTag) return;
     var todo = untagged().slice(0, TAG_BATCH);
     if (!todo.length) return;
     if (pass === 0 || !S.tagTotal) { S.tagStart = untagged().length; S.tagTotal = Math.min(S.tagStart, TAG_CAP); }
@@ -434,7 +435,7 @@
   }
   function openSettings() {
     var has = !!store('nd_key');
-    $('aistatus').textContent = (has ? 'Key saved on this device. ' : 'No key yet. ') + (S.doc && S.doc.model ? 'AI tagging is on.' : 'AI tagging is off.');
+    $('aistatus').textContent = (has ? 'Key saved on this device. ' : 'No key yet. ') + (S.doc && S.doc.model ? 'AI tagging is on.' : 'AI tagging is off.') + (has ? ' AI requests today: ' + Gem.calls() + ' (background tagging pauses at ' + TAG_DAILY_CALLS + ').' : '');
     $('keybox').value = '';
     renderPrefs();
     $('settings').hidden = false;
