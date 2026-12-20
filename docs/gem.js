@@ -111,7 +111,7 @@
     el.className = ''; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite');
     el.innerHTML = '<div class="pl"><span class="pt"></span><button class="px" type="button" aria-label="Cancel" title="Cancel">\u2715</button></div><div class="track"><i></i></div>';
     ui.txt = el.querySelector('.pt'); ui.fill = el.querySelector('.track i');
-    el.querySelector('.px').addEventListener('click', function () { if (ui.state === 'run') Gem.abort(); else ui.hide(); });
+    el.querySelector('.px').addEventListener('click', function () { if (ui.state === 'run') (ui.onCancel || Gem.abort)(); else ui.hide(); });
     ui.el = el; return true;
   }
   function stopTimer() { if (ui.timer) { clearInterval(ui.timer); ui.timer = null; } if (ui.hideT) { clearTimeout(ui.hideT); ui.hideT = null; } }
@@ -129,7 +129,7 @@
   ui.running = function () { return ui.state === 'run'; };
   ui.start = function (label, opts) {
     if (!ensure()) return; opts = opts || {}; stopTimer();
-    ui.state = 'run'; ui.label = label; ui.total = opts.total || 0; ui.done = opts.done || 0; ui.batch = opts.batch || 0; ui.stage = '';
+    ui.onCancel = opts.onCancel || null; ui.state = 'run'; ui.label = label; ui.total = opts.total || 0; ui.done = opts.done || 0; ui.batch = opts.batch || 0; ui.stage = '';
     ui.t0 = ui.tb = Date.now(); ui.last = 0; ui.el.className = ''; ui.el.hidden = false;
     ui.timer = setInterval(paint, 250); paint();
   };

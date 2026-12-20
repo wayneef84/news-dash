@@ -21,7 +21,9 @@
   <nav id="tabs" role="tablist">
     <button data-view="score" class="on">Score a job</button>
     <button data-view="track">Tracker</button>
+    <button id="fbtn" aria-label="Filter by status" hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></svg></button>
   </nav>
+  <div id="filters" hidden></div>
   <div id="prog" hidden><div class="track ind"><i id="progfill"></i></div><span id="progtxt" class="muted"></span></div>
 </header>
 <main>
@@ -44,11 +46,20 @@
     <div id="result"></div>
   </section>
   <section id="v-track" hidden>
+    <div id="jsummary" class="card" hidden></div>
+    <div class="seg" id="sortseg"></div>
     <div id="joblist"></div>
     <div class="two" style="margin-top:12px"><button id="bkcopy">Copy backup</button><button id="bkrestore">Restore backup</button></div>
   </section>
 </main>
 <p class="foot muted">Scores and drafts are AI suggestions from the text you paste. They can be wrong, so check every claim against your real experience before you use it. Your resume and jobs are stored only in this browser. The text you score is sent to Google through your Gemini key, and on the free tier Google may use it to improve its products.</p>
+<div id="filtersheet" class="modal" hidden>
+  <div class="sheet" role="dialog" aria-label="Filter">
+    <h2>Status</h2>
+    <div id="fmenu" class="wrap"></div>
+    <div class="two"><button id="fclear">Clear</button><button id="fclose">Done</button></div>
+  </div>
+</div>
 <script src="gem.js"></script>
 <script src="jobs.js"></script>
 </body>

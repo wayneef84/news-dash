@@ -1,7 +1,7 @@
 name: refresh-news
 on:
   schedule:
-    - cron: '17 * * * *'   # hourly, off the top of the hour
+    - cron: '7,37 * * * *'   # every 30 minutes, off the top of the hour
   workflow_dispatch:
 
 permissions:

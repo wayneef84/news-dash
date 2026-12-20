@@ -203,6 +203,70 @@
     speechSynthesis.speak(new SpeechSynthesisUtterance(t));
   }
 
+  // ---------- refresh feeds on demand (optional GitHub token, stays on this device) ----------
+  var GH = 'https://api.github.com/repos/wayneef84/news-dash/';
+  var refreshing = false, cancelRefresh = false;
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function ghHead(tok, extra) {
+    var h = { Authorization: 'Bearer ' + tok, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' };
+    for (var k in extra) h[k] = extra[k];
+    return h;
+  }
+  function checkCancel() { if (cancelRefresh) throw new Error('Cancelled'); }
+  function pollRun(tok, since, t0) {
+    return sleep(3500).then(function () {
+      checkCancel();
+      if (Date.now() - t0 > 300000) throw new Error('GitHub is taking too long. Try again in a few minutes.');
+      return fetch(GH + 'actions/workflows/refresh.yml/runs?event=workflow_dispatch&per_page=5', { headers: ghHead(tok), cache: 'no-store' }).then(function (r) {
+        if (!r.ok) throw new Error('GitHub error ' + r.status);
+        return r.json();
+      }).then(function (b) {
+        var run = (b.workflow_runs || []).filter(function (x) { return Date.parse(x.created_at) >= since; })[0];
+        if (!run) { Gem.ui.stageText('Waiting for GitHub to queue it'); return pollRun(tok, since, t0); }
+        if (run.status !== 'completed') { Gem.ui.stageText(run.status === 'queued' ? 'Queued on GitHub' : 'Fetching 40 feeds'); return pollRun(tok, since, t0); }
+        if (run.conclusion !== 'success') throw new Error('The update job ended with: ' + run.conclusion);
+      });
+    });
+  }
+  function pollData(before, t0) {
+    return sleep(4000).then(function () {
+      checkCancel();
+      Gem.ui.stageText('Publishing to the site');
+      if (Date.now() - t0 > 420000) throw new Error('Updated, but the site is still publishing. Tap refresh again in a minute.');
+      return fetch('data/news.json?x=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
+        return d.updated !== before ? d : pollData(before, t0);
+      });
+    });
+  }
+  function refreshNow() {
+    if (refreshing) return;
+    var tok = store('nd_gh');
+    if (!tok || !S.doc) {
+      Gem.ui.start('Reloading');
+      return load().then(function () { Gem.ui.finish('Reloaded. Turn on on-demand refresh in the gear menu.'); });
+    }
+    refreshing = true; cancelRefresh = false;
+    var before = S.doc.updated, old = {}, t0 = Date.now(), since = t0 - 10000;
+    S.doc.items.forEach(function (i) { old[i.id] = 1; });
+    Gem.ui.start('Refreshing feeds', { onCancel: function () { cancelRefresh = true; } });
+    Gem.ui.stageText('Asking GitHub to start');
+    fetch(GH + 'actions/workflows/refresh.yml/dispatches', { method: 'POST', headers: ghHead(tok, { 'content-type': 'application/json' }), body: JSON.stringify({ ref: 'main' }) }).then(function (r) {
+      if (r.status === 204) return;
+      if (r.status === 401 || r.status === 403) throw new Error('GitHub rejected the token. It needs Actions: Read and write on news-dash.');
+      if (r.status === 404) throw new Error('The token cannot see the news-dash repo.');
+      throw new Error('GitHub error ' + r.status);
+    }).then(function () { return pollRun(tok, since, t0); })
+      .then(function () { return pollData(before, t0); })
+      .then(function (d) {
+        var fresh = d.items.filter(function (i) { return !old[i.id]; }).length;
+        refreshing = false; Gem.ui.finish(fresh + ' new articles');
+        load();
+      }).catch(function (e) {
+        refreshing = false;
+        Gem.ui.fail(e.message === 'Cancelled' ? 'Refresh cancelled' : e.message);
+      });
+  }
+
   // ---------- data ----------
   function load() {
     return Promise.all([
@@ -408,7 +472,7 @@
     else if (id === 'briefregen') { S.brief = null; makeBrief(); }
     else if (id === 'briefspeak') speakBrief();
   });
-  $('reload').addEventListener('click', load);
+  $('reload').addEventListener('click', refreshNow);
   function seg(key, opts) {
     return '<div class="seg">' + opts.map(function (o) {
       return '<button data-pref="' + key + '" data-val="' + o[0] + '" class="' + (String(P[key]) === String(o[0]) ? 'on' : '') + '">' + o[1] + '</button>';
@@ -436,7 +500,8 @@
   function openSettings() {
     var has = !!store('nd_key');
     $('aistatus').textContent = (has ? 'Key saved on this device. ' : 'No key yet. ') + (S.doc && S.doc.model ? 'AI tagging is on.' : 'AI tagging is off.') + (has ? ' AI requests today: ' + Gem.calls() + ' (background tagging pauses at ' + TAG_DAILY_CALLS + ').' : '');
-    $('keybox').value = '';
+    $('keybox').value = ''; $('ghbox').value = '';
+    $('ghstatus').textContent = store('nd_gh') ? 'On. The refresh button now pulls new articles right away (takes about a minute).' : 'Off. The refresh button only reloads. New articles still arrive every 30 minutes.';
     renderPrefs();
     $('settings').hidden = false;
   }
@@ -450,6 +515,8 @@
     store('nd_key', null); store('nd_model', null); store('nd_models', null); store('nd_tags', null);
     S.status = ''; Gem.ui.hide(); $('settings').hidden = true; load();
   });
+  $('ghsave').addEventListener('click', function () { var k = $('ghbox').value.trim(); if (!k) return; store('nd_gh', k); $('settings').hidden = true; });
+  $('ghclear').addEventListener('click', function () { store('nd_gh', null); $('settings').hidden = true; });
   $('prefs').addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b) return;
     if (b.hasAttribute('data-pref')) {

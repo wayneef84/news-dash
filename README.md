@@ -1,11 +1,11 @@
 # News Dash
 
-Left, center and right news in one place, grouped by story, with charts. Static PWA on GitHub Pages. A GitHub Action refreshes the data hourly. No server, no Mac involved.
+Left, center and right news in one place, grouped by story, with charts. Static PWA on GitHub Pages. A GitHub Action refreshes the data every 30 minutes. No server, no Mac involved.
 
 ## How it works
 
 ```
-GitHub Action (hourly) -> scripts/refresh.mjs
+GitHub Action (every 30 min) -> scripts/refresh.mjs
   fetch RSS from feeds.json
   tag NEW items with Gemini Flash-Lite (free tier) or Claude (topic, tone, entities, story slug)
   write docs/data/news.json (last 72h) and docs/data/history.json (daily counts, 60 days)
@@ -21,13 +21,17 @@ Every viewer sees the same JSON. Views (Stories, Latest, Charts) are just render
 2. Open the Pages URL. Tap the gear, paste a free Gemini key (link inside, https://aistudio.google.com/apikey) and Save.
 3. On a phone, Add to Home Screen.
 
-The hourly Action needs no secret. It collects headlines with keyword topic tags. The app tags new headlines in your browser with your key (stored in localStorage on that device only) and caches the results there. Devices without a key see keyword tags only.
+The scheduled Action needs no secret. It collects headlines with keyword topic tags. The app tags new headlines in your browser with your key (stored in localStorage on that device only) and caches the results there. Devices without a key see keyword tags only.
 
 Optional: set a `GEMINI_API_KEY` or `ANTHROPIC_API_KEY` repo secret and the Action tags for everyone, so every device sees stories.
 
 ## Brief tab
 
 Once a day (first time you open the Brief tab) your Gemini key writes a neutral briefing from the last 24h of headlines: overview, 5 to 7 stories with why it matters, how left/center/right framing differs, source links, and what to watch. It also reads the previous saved briefing and reports follow-ups on those stories. Briefings are cached in your browser (last 8 days), so follow-ups only work on a device that opened the tab on earlier days. Read aloud uses the phone's built-in voice.
+
+## Refresh on demand
+
+The refresh button in the news header reloads the latest published data. To pull new articles immediately, add a GitHub fine-grained token in the gear menu (this repo only, permission Actions: Read and write). The button then starts the refresh job, follows it, and reloads when the new data is published, about a minute. The token stays on that device.
 
 ## Jobs page
 

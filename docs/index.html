@@ -39,6 +39,12 @@
     <input id="keybox" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste key here">
     <div class="two"><button id="keysave">Save</button><button id="keyclear">Remove</button></div>
     <a class="btn" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Get a free Gemini key (Google)</a>
+    <h3>Refresh feeds on demand (optional)</h3>
+    <p id="ghstatus" class="muted"></p>
+    <input id="ghbox" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="GitHub token (optional)">
+    <div class="two"><button id="ghsave">Save</button><button id="ghclear">Remove</button></div>
+    <a class="btn" href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">Create a token (GitHub)</a>
+    <p class="muted">Token setup: Repository access, only select repositories, news-dash. Permissions, Repository, Actions, Read and write. Expiry 90 days. It stays on this device and can only start this one job.</p>
     <a class="btn" href="jobs.html">Open Jobs (score postings against your resume)</a>
     <div id="prefs"></div>
     <a class="btn" href="https://github.com/wayneef84/news-dash/edit/main/feeds.json" target="_blank" rel="noopener noreferrer">Add or change feeds (feeds.json)</a>

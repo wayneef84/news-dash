@@ -4,7 +4,7 @@
   var store = Gem.store;
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   var STATUS = ['saved', 'applied', 'interview', 'offer', 'rejected', 'passed'];
-  var S = { view: 'score', jobs: [], cur: null, openId: null, busy: false };
+  var S = { view: 'score', jobs: [], cur: null, openId: null, busy: false, sort: 'score', fstat: null };
 
   // same display prefs as the other pages
   try {
@@ -116,16 +116,55 @@
       '<div class="meta">' + (j.level ? '<span class="chip">level: ' + esc(j.level) + '</span>' : '') + '<span class="chip">' + esc(j.status) + '</span></div>' +
       (j.verdict ? '<p>' + esc(j.verdict) + '</p>' : '');
   }
+  var RANK = { interview: 0, offer: 1, applied: 2, saved: 3, rejected: 4, passed: 5 };
+  var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function dshort(iso) { var d = new Date(iso); return MON[d.getMonth()] + ' ' + d.getDate(); }
+  function tone(sc) { return sc >= 75 ? 's-hi' : sc >= 50 ? 's-mid' : 's-lo'; }
+  function summary(rows) {
+    if (!S.jobs.length) return '';
+    var n = rows.length, avg = n ? Math.round(rows.reduce(function (a, j) { return a + j.score; }, 0) / n) : 0, best = n ? Math.max.apply(null, rows.map(function (j) { return j.score; })) : 0;
+    var by = {}; S.jobs.forEach(function (j) { by[j.status] = (by[j.status] || 0) + 1; });
+    var bins = [0, 0, 0, 0, 0]; rows.forEach(function (j) { bins[Math.min(4, Math.floor(j.score / 20))]++; });
+    var mx = Math.max.apply(null, bins.concat([1]));
+    return '<div class="sumgrid"><div><b>' + n + '</b><span class="muted">jobs</span></div><div><b>' + avg + '</b><span class="muted">avg score</span></div><div><b>' + best + '</b><span class="muted">best</span></div></div>' +
+      '<div class="dist" aria-label="Score spread">' + bins.map(function (v, i) { return '<i title="' + (i * 20) + '-' + (i * 20 + 19) + ': ' + v + '" style="height:' + Math.max(4, v / mx * 100) + '%"></i>'; }).join('') + '</div>' +
+      '<div class="distlbl"><span>0</span><span>score spread</span><span>100</span></div>' +
+      '<div class="meta" style="margin-top:8px">' + STATUS.filter(function (s) { return by[s]; }).map(function (s) { return '<span class="chip">' + s + ' ' + by[s] + '</span>'; }).join('') + '</div>';
+  }
+  function renderFilters() {
+    var on = S.view === 'track';
+    $('fbtn').hidden = !on; $('fbtn').classList.toggle('on', on && !!S.fstat);
+    $('filters').innerHTML = on && S.fstat ? '<button class="fchip" data-clear="1">' + esc(S.fstat) + ' \u2715</button>' : '';
+    $('filters').hidden = !$('filters').innerHTML;
+  }
+  function renderFMenu() {
+    var cnt = {}; S.jobs.forEach(function (j) { cnt[j.status] = (cnt[j.status] || 0) + 1; });
+    $('fmenu').innerHTML = '<button data-status="" class="' + (!S.fstat ? 'on' : '') + '">All</button>' + STATUS.map(function (s) {
+      return '<button data-status="' + s + '" class="' + (S.fstat === s ? 'on' : '') + '">' + s + ' ' + (cnt[s] || 0) + '</button>';
+    }).join('');
+  }
   function render() {
     var cur = S.cur && find(S.cur);
     $('result').innerHTML = cur ? '<div class="card">' + head(cur) + detail(cur) + '</div>' : '';
-    var rows = S.jobs.slice().sort(function (a, b) { return a.at < b.at ? 1 : -1; });
+    var rows = S.jobs.filter(function (j) { return !S.fstat || j.status === S.fstat; });
+    rows.sort(function (a, b) {
+      if (S.sort === 'score') return b.score - a.score || (a.at < b.at ? 1 : -1);
+      if (S.sort === 'status') return (RANK[a.status] - RANK[b.status]) || b.score - a.score;
+      return a.at < b.at ? 1 : -1;
+    });
+    $('jsummary').hidden = !S.jobs.length; $('jsummary').innerHTML = summary(rows);
+    $('sortseg').hidden = !S.jobs.length;
+    $('sortseg').innerHTML = [['score', 'Best match'], ['date', 'Newest'], ['status', 'Status']].map(function (o) {
+      return '<button data-sort="' + o[0] + '" class="' + (S.sort === o[0] ? 'on' : '') + '">' + o[1] + '</button>';
+    }).join('');
     $('joblist').innerHTML = rows.length ? rows.map(function (j) {
-      return '<details class="card"' + (S.openId === j.id ? ' open' : '') + '><summary>' + esc(j.title) + (j.company ? ' \u00b7 ' + esc(j.company) : '') +
-        ' <span class="chip" style="margin-left:auto">' + j.score + '</span></summary>' + head(j) + detail(j) + '</details>';
-    }).join('') : '<p class="empty">Nothing tracked yet. Score a job and it is saved here.</p>';
+      return '<details class="card"' + (S.openId === j.id ? ' open' : '') + '><summary><span class="jrow"><span class="sbadge ' + tone(j.score) + '">' + j.score + '</span>' +
+        '<span class="jt">' + esc(j.title) + '<small>' + (j.company ? esc(j.company) + ' \u00b7 ' : '') + dshort(j.at) + '</small></span><span class="chip">' + esc(j.status) + '</span></span></summary>' +
+        head(j) + detail(j) + '</details>';
+    }).join('') : '<p class="empty">' + (S.jobs.length ? 'No jobs with that status.' : 'Nothing tracked yet. Score a job and it is saved here.') + '</p>';
     $('v-score').hidden = S.view !== 'score'; $('v-track').hidden = S.view !== 'track';
-    Array.prototype.forEach.call(document.querySelectorAll('#tabs button'), function (b) { b.classList.toggle('on', b.getAttribute('data-view') === S.view); });
+    Array.prototype.forEach.call(document.querySelectorAll('#tabs button[data-view]'), function (b) { b.classList.toggle('on', b.getAttribute('data-view') === S.view); });
+    renderFilters();
     var has = !!store('nd_resume');
     $('ressum').textContent = has ? 'Your resume (saved, ' + store('nd_resume').split(/\s+/).length + ' words)' : 'Your resume (paste it once)';
     if (!has && !$('resume').value) $('resdet').open = true;
@@ -189,6 +228,13 @@
     if (t.hasAttribute('data-status')) j.status = t.value; else j.notes = t.value.slice(0, 2000);
     saveJobs();
   });
+  $('sortseg').addEventListener('click', function (e) { var k = e.target.getAttribute('data-sort'); if (k) { S.sort = k; render(); } });
+  $('filters').addEventListener('click', function (e) { if (e.target.closest('[data-clear]')) { S.fstat = null; render(); } });
+  $('fbtn').addEventListener('click', function () { renderFMenu(); $('filtersheet').hidden = false; });
+  $('fmenu').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { S.fstat = b.getAttribute('data-status') || null; render(); renderFMenu(); } });
+  $('fclear').addEventListener('click', function () { S.fstat = null; render(); renderFMenu(); });
+  $('fclose').addEventListener('click', function () { $('filtersheet').hidden = true; });
+  $('filtersheet').addEventListener('click', function (e) { if (e.target === $('filtersheet')) $('filtersheet').hidden = true; });
   $('bkcopy').addEventListener('click', function () {
     var data = JSON.stringify(S.jobs);
     if (navigator.clipboard) navigator.clipboard.writeText(data).then(function () { $('bkcopy').textContent = 'Copied'; });
