@@ -29,6 +29,10 @@ Optional: set a `GEMINI_API_KEY` or `ANTHROPIC_API_KEY` repo secret and the Acti
 
 Once a day (first time you open the Brief tab) your Gemini key writes a neutral briefing from the last 24h of headlines: overview, 5 to 7 stories with why it matters, how left/center/right framing differs, source links, and what to watch. It also reads the previous saved briefing and reports follow-ups on those stories. Briefings are cached in your browser (last 8 days), so follow-ups only work on a device that opened the tab on earlier days. Read aloud uses the phone's built-in voice.
 
+## Jobs page
+
+`jobs.html` scores a pasted job posting against your resume with your Gemini key: fit score, strengths, gaps, missing keywords, resume tweaks (reword existing experience only), recruiter questions, red flags, and an optional cover letter draft in plain style. Scored jobs go to a tracker with status and notes. The resume and tracker live only in your browser (localStorage). Never commit a resume to this public repo. Contact details are stripped before sending by default. Use the Copy backup button before clearing browser data.
+
 ## Stocks page
 
 `stocks.html` shows about 55 large US stocks and index ETFs (list in `stocks.json`). The hourly Action fetches 3 months of daily prices from Yahoo (`scripts/quotes.mjs`, unofficial endpoint, so it can break). On your device, the same saved Gemini key picks 6 stocks from the price moves plus recent headlines, once a day, cached locally. Charts and the movers table need no key. Not financial advice.

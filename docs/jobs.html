@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1419">
+<title>Jobs - News Dash</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="stocks.css">
+<link rel="stylesheet" href="jobs.css">
+</head>
+<body>
+<header>
+  <div class="top">
+    <a class="nav" href="./" aria-label="Back to news">&#x2190; News</a>
+    <h1>Jobs</h1>
+    <span id="count" class="muted"></span>
+  </div>
+  <nav id="tabs" role="tablist">
+    <button data-view="score" class="on">Score a job</button>
+    <button data-view="track">Tracker</button>
+  </nav>
+  <div id="prog" hidden><div class="track ind"><i id="progfill"></i></div><span id="progtxt" class="muted"></span></div>
+</header>
+<main>
+  <p id="err" class="empty dn" hidden></p>
+  <section id="v-score">
+    <details id="resdet" class="card">
+      <summary id="ressum">Your resume</summary>
+      <label class="muted" for="resfile">Or choose a file (.docx, .txt or .md). Saved from Drive works.</label>
+      <input id="resfile" type="file" accept=".docx,.txt,.md,.markdown,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
+      <textarea id="resume" rows="10" placeholder="Paste your resume as plain text. It is saved only in this browser."></textarea>
+      <label class="chk"><input type="checkbox" id="redact" checked> Remove my email, phone and links before sending</label>
+      <div class="two"><button id="ressave">Save on this device</button><button id="resclear">Clear</button></div>
+    </details>
+    <div class="card">
+      <input id="jco" placeholder="Company (optional)" autocomplete="off">
+      <input id="jti" placeholder="Job title (optional)" autocomplete="off">
+      <textarea id="jpost" rows="9" placeholder="Paste the full job posting here"></textarea>
+      <button id="scorebtn" class="primary">Score my fit</button>
+    </div>
+    <div id="result"></div>
+  </section>
+  <section id="v-track" hidden>
+    <div id="joblist"></div>
+    <div class="two" style="margin-top:12px"><button id="bkcopy">Copy backup</button><button id="bkrestore">Restore backup</button></div>
+  </section>
+</main>
+<p class="foot muted">Scores and drafts are AI suggestions from the text you paste. They can be wrong, so check every claim against your real experience before you use it. Your resume and jobs are stored only in this browser. The text you score is sent to Google through your Gemini key, and on the free tier Google may use it to improve its products.</p>
+<script src="gem.js"></script>
+<script src="jobs.js"></script>
+</body>
+</html>
