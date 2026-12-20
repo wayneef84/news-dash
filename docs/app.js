@@ -62,90 +62,27 @@
     store('nd_tags', JSON.stringify(t));
     if (any && !S.doc.model) S.doc.model = store('nd_model') || 'gemini';
   }
-  var GBASE = 'https://generativelanguage.googleapis.com/v1beta/';
-  function gfetch(url, init) {
-    var tries = 0, delays = [2000, 5000];
-    function go() {
-      return fetch(url, init).then(function (r) {
-        if ([500, 502, 503, 504].indexOf(r.status) === -1 || tries >= delays.length) return r;
-        var wait = delays[tries++], el = $('progtxt');
-        if (el) { $('prog').hidden = false; el.textContent = 'Google is overloaded, retrying (' + tries + '/' + delays.length + ')\u2026'; }
-        return new Promise(function (res) { setTimeout(res, wait); }).then(go);
-      });
-    }
-    return go();
-  }
-  // Free-tier limits are counted per model, so keep a short list and fall back down it.
-  function modelList(key) {
-    var cached = null; try { cached = JSON.parse(store('nd_models') || 'null'); } catch (e) {}
-    if (cached && cached.length) return Promise.resolve(cached);
-    return fetch(GBASE + 'models?pageSize=200', { headers: { 'x-goog-api-key': key } }).then(function (r) {
-      if (!r.ok) throw new Error('Key rejected (' + r.status + '). Check it at aistudio.google.com/apikey');
-      return r.json();
-    }).then(function (b) {
-      var ver = function (n) { return parseFloat((n.match(/(\d+(?:\.\d+)?)/) || [0, 0])[1]); };
-      var ok = (b.models || []).filter(function (m) {
-        return (m.supportedGenerationMethods || []).indexOf('generateContent') !== -1 && /flash/i.test(m.name) &&
-          !/preview|exp|image|tts|live|thinking|robotics|embedding|gemma|audio/i.test(m.name);
-      }).map(function (m) { return m.name.replace(/^models\//, ''); });
-      var byVer = function (a, c) { return ver(c) - ver(a); };
-      var list = ok.filter(function (n) { return /lite/i.test(n); }).sort(byVer).concat(ok.filter(function (n) { return !/lite/i.test(n); }).sort(byVer)).slice(0, 5);
-      if (!list.length) throw new Error('No Gemini Flash model is available to this key');
-      store('nd_models', JSON.stringify(list)); return list;
-    });
-  }
-  function errMsg(r, model) {
-    return r.text().then(function (t) { var m = t; try { m = JSON.parse(t).error.message; } catch (e) {} return m; }, function () { return ''; }).then(function (m) {
-      return 'Gemini ' + r.status + ' on ' + model + (r.status === 429 ? ' (free limit reached)' : r.status >= 500 ? ' (Google overloaded)' : '') + ': ' + String(m).replace(/\s+/g, ' ').slice(0, 110);
-    });
-  }
-  function gemini(key, prompt, temp) {
-    return modelList(key).then(function (list) {
-      var good = store('nd_model'), i = 0, last = '';
-      if (good && list.indexOf(good) > 0) list = [good].concat(list.filter(function (m) { return m !== good; }));
-      function next() {
-        if (i >= list.length) throw new Error(last || 'Gemini unavailable');
-        var model = list[i++];
-        return gfetch(GBASE + 'models/' + model + ':generateContent', {
-          method: 'POST', headers: { 'x-goog-api-key': key, 'content-type': 'application/json' },
-          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json', temperature: temp } })
-        }).then(function (r) {
-          if (r.ok) {
-            return r.json().then(function (b) {
-              store('nd_model', model);
-              var parts = (b.candidates && b.candidates[0] && b.candidates[0].content && b.candidates[0].content.parts) || [];
-              return { text: parts.map(function (p) { return p.text || ''; }).join(''), model: model };
-            });
-          }
-          return errMsg(r, model).then(function (m) {
-            last = m;
-            if ([429, 500, 502, 503, 504].indexOf(r.status) !== -1) return next();
-            if (r.status === 404) store('nd_models', null);
-            throw new Error(m);
-          });
-        });
-      }
-      return next();
-    });
-  }
   function slug(s) { return typeof s === 'string' ? (s.toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || null) : null; }
   var tagging = false;
   function progress(done, total) {
-    var p = $('prog');
-    if (!total) { p.hidden = true; return; }
-    p.hidden = false;
-    $('progfill').style.width = Math.round(done / total * 100) + '%';
-    $('progtxt').textContent = 'AI tagging ' + done + ' / ' + total;
+    if (!total) { Gem.ui.hide(); return; }
+    var batch = Math.min(TAG_BATCH, total - done);
+    if (Gem.ui.running()) Gem.ui.set(done, total, batch); else Gem.ui.start('AI tagging', { total: total, done: done, batch: batch });
   }
-  function untagged() { return base().filter(function (i) { return !i.tagged; }); }
+  // Tag only the last 24h, newest first, in big batches, so the free daily limit lasts.
+  var TAG_BATCH = 150, TAG_CAP = 450, TAG_HOURS = 24;
+  function untagged() {
+    var cut = Date.now() - TAG_HOURS * 3600000;
+    return base().filter(function (i) { return !i.tagged && Date.parse(i.published) >= cut; });
+  }
   function tagLocally(pass) {
     var key = store('nd_key');
     if (!key || tagging || !S.doc || Date.now() < (S.coolUntil || 0)) return;
-    var todo = untagged().slice(0, 100);
-    if (!todo.length) { progress(0, 0); return; }
-    if (pass === 0 || !S.tagTotal) S.tagTotal = untagged().length;
+    var todo = untagged().slice(0, TAG_BATCH);
+    if (!todo.length) return;
+    if (pass === 0 || !S.tagTotal) { S.tagStart = untagged().length; S.tagTotal = Math.min(S.tagStart, TAG_CAP); }
     tagging = true; S.status = ''; header();
-    progress(Math.max(0, S.tagTotal - untagged().length), S.tagTotal);
+    progress(Math.max(0, Math.min(S.tagTotal, S.tagStart - untagged().length)), S.tagTotal);
     var known = [], seen = {};
     S.doc.items.forEach(function (i) { if (i.story && !seen[i.story]) { seen[i.story] = 1; known.push(i.story); } });
     var topics = S.doc.topics;
@@ -155,7 +92,7 @@
       'Headlines about the same event from different outlets MUST get the identical story slug. Reuse a slug from this list when the event matches: ' +
       JSON.stringify(known.slice(0, 80)) + '\nSentiment is the tone of the underlying event, not the outlet\'s opinion.\n\nHEADLINES:\n' +
       todo.map(function (i, n) { return n + '. [' + i.source + '] ' + i.title; }).join('\n');
-    gemini(key, prompt, 0.2).then(function (g) {
+    Gem.call(key, prompt, 0.2).then(function (g) {
       var text = g.text;
       var arr = JSON.parse(text.slice(text.indexOf('['), text.lastIndexOf(']') + 1)), t = localTags();
       arr.forEach(function (x) {
@@ -166,11 +103,11 @@
       applyLocalTags(); render();
       tagging = false;
       var left = untagged().length;
-      progress(S.tagTotal - left, S.tagTotal);
-      if (left && pass < 8) setTimeout(function () { tagLocally(pass + 1); }, 3000);
-      else setTimeout(function () { progress(0, 0); }, 1500);
+      progress(Math.min(S.tagTotal, S.tagStart - left), S.tagTotal);
+      if (left && S.tagStart - left < S.tagTotal && pass < 5) setTimeout(function () { tagLocally(pass + 1); }, 3000);
+      else Gem.ui.finish('Tagged ' + Math.min(S.tagTotal, S.tagStart - left) + ' headlines' + (left ? ' (rest next time)' : ''));
     }).catch(function (e) {
-      tagging = false; progress(0, 0); S.status = 'AI tagging failed: ' + e.message; header();
+      tagging = false; S.status = ''; header(); Gem.ui.fail(e.message === 'Cancelled' ? 'Tagging cancelled' : 'AI tagging failed: ' + e.message);
       S.coolUntil = Date.now() + (/Gemini 429/.test(e.message) ? 3600000 : 300000);
       if (/Gemini 5\d\d/.test(e.message)) setTimeout(function () { tagLocally(0); }, 300000);
     });
@@ -186,12 +123,7 @@
     }
     return out.filter(Boolean).sort(function (a, b) { return a.date < b.date ? 1 : -1; });
   }
-  function indet(text) {
-    var p = $('prog'), tr = p.querySelector('.track');
-    p.hidden = !text; $('progtxt').textContent = text || '';
-    if (tr) tr.classList.toggle('ind', !!text);
-    $('progfill').style.width = text ? '35%' : '0%';
-  }
+  function indet(text) { if (text) Gem.ui.start(text.replace(/\u2026$/, '')); else Gem.ui.hide(); }
   var briefBusy = false;
   function autoBrief() { if (!S.brief && store('nd_key') && S.doc) makeBrief(); }
   function makeBrief() {
@@ -214,7 +146,7 @@
         return n + '. [' + i.source + '|' + i.lean + '] ' + i.title + (i.snippet ? ' \u2014 ' + snip(i.snippet).slice(0, 160) : '');
       }).join('\n');
     briefBusy = true; S.briefError = ''; indet('Writing your briefing\u2026'); render();
-    gemini(key, prompt, 0.3).then(function (x) {
+    Gem.call(key, prompt, 0.3).then(function (x) {
       var text = x.text;
       var o = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1));
       if (!o || !Array.isArray(o.sections) || !o.sections.length) throw new Error('empty briefing');
@@ -236,8 +168,8 @@
       };
       store('nd_brief_' + today, JSON.stringify(brief));
       loadBriefs().slice(8).forEach(function (b) { store('nd_brief_' + b.date, null); });
-      S.brief = brief; briefBusy = false; indet(''); render();
-    }).catch(function (e) { briefBusy = false; indet(''); S.briefError = 'Could not write the briefing: ' + e.message; render(); });
+      S.brief = brief; briefBusy = false; Gem.ui.finish('Briefing ready'); render();
+    }).catch(function (e) { briefBusy = false; Gem.ui.fail(e.message === 'Cancelled' ? 'Briefing cancelled' : 'Briefing failed'); S.briefError = e.message === 'Cancelled' ? '' : 'Could not write the briefing: ' + e.message; render(); });
   }
   function renderBrief() {
     if (!store('nd_key')) return '<p class="empty">The briefing uses your Gemini key. Tap the gear to add it.</p>';
@@ -515,7 +447,7 @@
   });
   $('keyclear').addEventListener('click', function () {
     store('nd_key', null); store('nd_model', null); store('nd_models', null); store('nd_tags', null);
-    S.status = ''; progress(0, 0); $('settings').hidden = true; load();
+    S.status = ''; Gem.ui.hide(); $('settings').hidden = true; load();
   });
   $('prefs').addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b) return;

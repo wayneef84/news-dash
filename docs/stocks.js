@@ -37,77 +37,9 @@
   function stat(sym) { for (var i = 0; i < S.stats.length; i++) if (S.stats[i].s === sym) return S.stats[i]; return null; }
 
   // ---------- gemini (same key and model cache as the news page) ----------
-  var GBASE = 'https://generativelanguage.googleapis.com/v1beta/';
-  function gfetch(url, init) {
-    var tries = 0, delays = [2000, 5000];
-    function go() {
-      return fetch(url, init).then(function (r) {
-        if ([500, 502, 503, 504].indexOf(r.status) === -1 || tries >= delays.length) return r;
-        var wait = delays[tries++], el = $('progtxt');
-        if (el) { $('prog').hidden = false; el.textContent = 'Google is overloaded, retrying (' + tries + '/' + delays.length + ')\u2026'; }
-        return new Promise(function (res) { setTimeout(res, wait); }).then(go);
-      });
-    }
-    return go();
-  }
-  // Free-tier limits are counted per model, so keep a short list and fall back down it.
-  function modelList(key) {
-    var cached = null; try { cached = JSON.parse(store('nd_models') || 'null'); } catch (e) {}
-    if (cached && cached.length) return Promise.resolve(cached);
-    return fetch(GBASE + 'models?pageSize=200', { headers: { 'x-goog-api-key': key } }).then(function (r) {
-      if (!r.ok) throw new Error('Key rejected (' + r.status + '). Check it at aistudio.google.com/apikey');
-      return r.json();
-    }).then(function (b) {
-      var ver = function (n) { return parseFloat((n.match(/(\d+(?:\.\d+)?)/) || [0, 0])[1]); };
-      var ok = (b.models || []).filter(function (m) {
-        return (m.supportedGenerationMethods || []).indexOf('generateContent') !== -1 && /flash/i.test(m.name) &&
-          !/preview|exp|image|tts|live|thinking|robotics|embedding|gemma|audio/i.test(m.name);
-      }).map(function (m) { return m.name.replace(/^models\//, ''); });
-      var byVer = function (a, c) { return ver(c) - ver(a); };
-      var list = ok.filter(function (n) { return /lite/i.test(n); }).sort(byVer).concat(ok.filter(function (n) { return !/lite/i.test(n); }).sort(byVer)).slice(0, 5);
-      if (!list.length) throw new Error('No Gemini Flash model is available to this key');
-      store('nd_models', JSON.stringify(list)); return list;
-    });
-  }
-  function errMsg(r, model) {
-    return r.text().then(function (t) { var m = t; try { m = JSON.parse(t).error.message; } catch (e) {} return m; }, function () { return ''; }).then(function (m) {
-      return 'Gemini ' + r.status + ' on ' + model + (r.status === 429 ? ' (free limit reached)' : r.status >= 500 ? ' (Google overloaded)' : '') + ': ' + String(m).replace(/\s+/g, ' ').slice(0, 110);
-    });
-  }
-  function gemini(key, prompt, temp) {
-    return modelList(key).then(function (list) {
-      var good = store('nd_model'), i = 0, last = '';
-      if (good && list.indexOf(good) > 0) list = [good].concat(list.filter(function (m) { return m !== good; }));
-      function next() {
-        if (i >= list.length) throw new Error(last || 'Gemini unavailable');
-        var model = list[i++];
-        return gfetch(GBASE + 'models/' + model + ':generateContent', {
-          method: 'POST', headers: { 'x-goog-api-key': key, 'content-type': 'application/json' },
-          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json', temperature: temp } })
-        }).then(function (r) {
-          if (r.ok) {
-            return r.json().then(function (b) {
-              store('nd_model', model);
-              var parts = (b.candidates && b.candidates[0] && b.candidates[0].content && b.candidates[0].content.parts) || [];
-              return { text: parts.map(function (p) { return p.text || ''; }).join(''), model: model };
-            });
-          }
-          return errMsg(r, model).then(function (m) {
-            last = m;
-            if ([429, 500, 502, 503, 504].indexOf(r.status) !== -1) return next();
-            if (r.status === 404) store('nd_models', null);
-            throw new Error(m);
-          });
-        });
-      }
-      return next();
-    });
-  }
   function dayKey() { return 'nd_picks_' + new Date().toISOString().slice(0, 10); }
   function loadPicks() { try { return JSON.parse(store(dayKey())); } catch (e) { return null; } }
-  function setBusy(on, txt) {
-    S.busy = on; $('prog').hidden = !on; $('progtxt').textContent = txt || '';
-  }
+  function setBusy(on, txt) { S.busy = on; if (on) Gem.ui.start(txt); }
 
   function headlines() {
     if (!S.news) return [];
@@ -122,7 +54,7 @@
   function makePicks() {
     var key = store('nd_key');
     if (!key || S.busy || !S.stats.length) { render(); return; }
-    S.error = ''; setBusy(true, 'Asking Gemini for picks\u2026'); render();
+    S.error = ''; setBusy(true, 'Picking stocks'); render();
     var rows = S.stats.filter(function (x) { return x.sec !== 'Index'; }).map(function (x) {
       return x.s + ' | ' + x.n + ' | ' + x.sec + ' | px ' + x.px.toFixed(2) + ' | 1d ' + f(x.r1) + ' | 5d ' + f(x.r5) + ' | 1m ' + f(x.r21) + ' | vs 3m high ' + f(x.hi);
     });
@@ -134,7 +66,7 @@
       '"risk":string under 140 chars,"confidence":"low" or "medium" or "high","horizon":"days" or "weeks" or "months"}.\n\n' +
       'MARKET (index ETFs): ' + idx.join('; ') + '\n\nUNIVERSE (symbol | name | sector | price | returns):\n' + rows.join('\n') +
       '\n\nRECENT HEADLINES:\n' + headlines().map(function (t) { return '- ' + t; }).join('\n');
-    gemini(key, prompt, 0.4).then(function (x) {
+    Gem.call(key, prompt, 0.4).then(function (x) {
       var text = x.text;
       var arr = JSON.parse(text.slice(text.indexOf('['), text.lastIndexOf(']') + 1)), seen = {}, list = [];
       arr.forEach(function (p) {
@@ -150,8 +82,8 @@
       for (var i = localStorage.length - 1; i >= 0; i--) {
         var k = localStorage.key(i); if (k && k.indexOf('nd_picks_') === 0 && k !== dayKey()) localStorage.removeItem(k);
       }
-      setBusy(false); render();
-    }).catch(function (e) { S.error = 'Could not get picks: ' + e.message; setBusy(false); render(); });
+      setBusy(false); Gem.ui.finish('Picks ready'); render();
+    }).catch(function (e) { S.error = e.message === 'Cancelled' ? '' : 'Could not get picks: ' + e.message; setBusy(false); Gem.ui.fail(e.message === 'Cancelled' ? 'Cancelled' : 'Picks failed'); render(); });
   }
 
   // ---------- drawing ----------

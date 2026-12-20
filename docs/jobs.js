@@ -16,10 +16,7 @@
   function loadJobs() { try { return JSON.parse(store('nd_jobs') || '[]'); } catch (e) { return []; } }
   function saveJobs() { store('nd_jobs', JSON.stringify(S.jobs)); $('count').textContent = S.jobs.length ? S.jobs.length + ' saved' : ''; }
   function find(id) { for (var i = 0; i < S.jobs.length; i++) if (S.jobs[i].id === id) return S.jobs[i]; return null; }
-  function indet(text) {
-    $('prog').hidden = !text; $('progtxt').textContent = text || ''; $('progfill').style.width = text ? '35%' : '0%';
-  }
-  Gem.onWait = indet;
+  function indet(text) { if (text) Gem.ui.start(text.replace(/\u2026$/, '')); else Gem.ui.hide(); }
   function showErr(m) { $('err').hidden = !m; $('err').textContent = m || ''; }
   function arr(v, n, len) { return (Array.isArray(v) ? v : []).slice(0, n).map(function (x) { return String(x == null ? '' : x).slice(0, len || 300); }).filter(Boolean); }
 
@@ -73,9 +70,9 @@
         questions: arr(o.questions, 4), flags: arr(o.flags, 3), status: 'saved', notes: '', letter: '', posting: posting.slice(0, 6000)
       };
       S.jobs.unshift(j); S.jobs = S.jobs.slice(0, 100); saveJobs();
-      S.cur = j.id; S.busy = false; indet(''); render();
+      S.cur = j.id; S.busy = false; Gem.ui.finish('Scored'); render();
       $('result').scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }).catch(function (e) { S.busy = false; indet(''); showErr('Could not score this job: ' + e.message); });
+    }).catch(function (e) { S.busy = false; Gem.ui.fail(e.message === 'Cancelled' ? 'Cancelled' : 'Scoring failed'); if (e.message !== 'Cancelled') showErr('Could not score this job: ' + e.message); });
   }
 
   function makeLetter(id) {
@@ -90,8 +87,8 @@
     Gem.call(key, prompt, 0.5).then(function (g) {
       var o = parseObj(g.text);
       j.letter = styleClean(o.letter || ''); if (!j.letter) throw new Error('Empty letter. Try again.');
-      saveJobs(); S.busy = false; indet(''); render();
-    }).catch(function (e) { S.busy = false; indet(''); showErr('Could not draft the letter: ' + e.message); });
+      saveJobs(); S.busy = false; Gem.ui.finish('Letter ready'); render();
+    }).catch(function (e) { S.busy = false; Gem.ui.fail(e.message === 'Cancelled' ? 'Cancelled' : 'Letter failed'); if (e.message !== 'Cancelled') showErr('Could not draft the letter: ' + e.message); });
   }
 
   // ---------- drawing ----------
